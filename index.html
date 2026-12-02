@@ -1,0 +1,2818 @@
+<!DOCTYPE html>
+<html lang="ko" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#4f46e5" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LingoClip" />
+  <title>LingoClip - 수준별 영어 지문·회화·발음 학습</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --passage-font-size: 16px;
+      --passage-ko-size: 13.5px;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 학습란 전용 가변 글자 크기 (다른 UI 틀은 영향 없음) */
+    .passage-en-text {
+      font-size: var(--passage-font-size);
+      line-height: 1.65;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .passage-ko-text {
+      font-size: var(--passage-ko-size);
+      line-height: 1.5;
+    }
+
+    /* 탭 가능한 영단어 스타일 */
+    .word-token {
+      display: inline;
+      border-radius: 4px;
+      padding: 1px 2px;
+      margin: 0 -1px;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .word-token:hover {
+      background-color: rgba(99, 102, 241, 0.15);
+      color: #4f46e5;
+    }
+    .dark .word-token:hover {
+      background-color: rgba(129, 140, 248, 0.25);
+      color: #a5b4fc;
+    }
+    .word-token.saved-word {
+      border-bottom: 2px dotted #6366f1;
+    }
+    .dark .word-token.saved-word {
+      border-bottom: 2px dotted #818cf8;
+    }
+
+    /* 바텀시트 애니메이션 */
+    .sheet-backdrop {
+      transition: opacity 0.2s ease;
+    }
+    .sheet-panel {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 녹음 펄스 애니메이션 */
+    @keyframes recPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.18); opacity: 0.65; }
+    }
+    .rec-pulse {
+      animation: recPulse 1.1s infinite;
+    }
+
+    /* 플래시카드 3D */
+    .flip-card {
+      perspective: 1000px;
+    }
+    .flip-card-inner {
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card.flipped .flip-card-inner {
+      transform: rotateY(180deg);
+    }
+    .flip-card-front, .flip-card-back {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 스크롤바 최소화 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24">
+
+  <!-- ==================== 상단 헤더 ==================== -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <!-- 로고 -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0">
+          LC
+        </div>
+        <div class="truncate">
+          <h1 class="font-extrabold text-base tracking-tight leading-tight text-slate-900 dark:text-white">LingoClip</h1>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-none hidden sm:block">영상연동 지문 · 명작 소설 · 대화 · 원터치/드래그 사전</p>
+        </div>
+      </div>
+
+      <!-- 우측 컨트롤: 레벨 선택, 주간/야간 모드, 설정 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- 수준 선택 -->
+        <select id="levelSelect" onchange="changeLevel(this.value)"
+          aria-label="학습 수준 선택"
+          class="text-xs font-semibold rounded-xl px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+          <option value="beginner">초급 (A1-A2)</option>
+          <option value="intermediate" selected>중급 (B1-B2)</option>
+          <option value="advanced">고급 (C1-C2)</option>
+        </select>
+
+        <!-- 주간/야간 모드 토글 아이콘 -->
+        <button id="themeToggleBtn" onclick="toggleTheme()" title="주간/야간 모드 전환"
+          class="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+          aria-label="주간/야간 모드 전환">
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="iconSun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="iconMoon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <!-- 설정 버튼 -->
+        <button onclick="openSettingsModal()" title="설정 및 앱 저장"
+          class="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+          aria-label="설정">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 메인 탭 내비게이션 -->
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <button onclick="switchTab('study')" id="tab-study"
+        class="tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer">
+        📖 학습실
+      </button>
+      <button onclick="switchTab('library')" id="tab-library"
+        class="tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer">
+        🎬 추천 토픽
+      </button>
+      <button onclick="switchTab('vocab')" id="tab-vocab"
+        class="tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer">
+        🗂️ 단어장 <span id="vocabCountBadge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">0</span>
+      </button>
+      <button onclick="switchTab('stats')" id="tab-stats"
+        class="tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer">
+        📊 학습시간
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 메인 컨텐츠 영역 ==================== -->
+  <main class="max-w-4xl mx-auto px-3 sm:px-4 pt-4">
+
+    <!-- 이어 학습하기 배너 (재실행 시 표시) -->
+    <div id="resumeBanner" class="hidden mb-4 p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/70 flex items-center justify-between gap-2">
+      <div class="text-xs sm:text-sm text-indigo-900 dark:text-indigo-200">
+        <span class="font-bold">🔄 이어 학습하기:</span>
+        <span id="resumeBannerText">마지막으로 보던 위치로 복원되었습니다.</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="resumePlaybackFromSaved()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+          ▶ 이어 듣기
+        </button>
+        <button onclick="dismissResumeBanner()" class="p-1.5 rounded-lg text-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer" aria-label="닫기">✕</button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: 학습실 ==================== -->
+    <section id="view-study" class="space-y-4">
+
+      <!-- 모드 전환 + 학습 정보 바 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl overflow-x-auto no-scrollbar">
+          <button id="modeBtn-passage" onclick="switchMode('passage')"
+            class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer">
+            📰 영상연동 지문
+          </button>
+          <button id="modeBtn-novel" onclick="switchMode('novel')"
+            class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer">
+            📚 명작 소설
+          </button>
+          <button id="modeBtn-dialogue" onclick="switchMode('dialogue')"
+            class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer">
+            💬 2인 대화
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span id="liveTimerBadge" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-200 dark:border-emerald-800/50">
+            ⏱️ 오늘 0분
+          </span>
+          <button onclick="toggleVideoPanel()" id="videoToggleBtn"
+            class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 font-semibold border border-rose-200 dark:border-rose-800/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer">
+            ▶ 연동 영상 보기
+          </button>
+        </div>
+      </div>
+
+      <!-- 현재 토픽 카드 + 유튜브 임베드(접기/펼치기) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <!-- 유튜브 영상 영역 (기본 접힘 - 클릭 시 열림) -->
+        <div id="videoContainer" class="hidden bg-black">
+          <div class="relative w-full aspect-video">
+            <iframe id="youtubeIframe" class="w-full h-full" src="" title="YouTube video player"
+              frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+          <div class="px-3 py-2 bg-slate-900 text-slate-300 text-xs flex items-center justify-between">
+            <span id="videoCaption">추천 영어 학습 영상</span>
+            <a id="youtubeExternalLink" href="#" target="_blank" rel="noopener" class="text-indigo-400 hover:underline font-semibold">유튜브 앱에서 열기 ↗</a>
+          </div>
+        </div>
+
+        <!-- 토픽 헤더 -->
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex flex-wrap items-center gap-1.5 mb-2">
+            <span id="lessonCategoryBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">유머/연애</span>
+            <span id="lessonLevelBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">중급 B1-B2</span>
+            <span id="lessonDurationBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">⏱️ 약 1분 30초</span>
+          </div>
+          <h2 id="lessonTitle" class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-snug"></h2>
+          <p id="lessonSubtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1"></p>
+          <!-- 단락 진행률 바 (소설 및 긴 지문 이어 읽기 시각화) -->
+          <div class="mt-3 flex items-center gap-2">
+            <div class="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div id="lessonProgressBar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <span id="lessonProgressPct" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">0%</span>
+          </div>
+        </div>
+
+        <!-- 사용 팁 안내 -->
+        <div class="px-4 py-2 bg-indigo-50/60 dark:bg-indigo-950/30 border-b border-slate-100 dark:border-slate-800 text-[11px] sm:text-xs text-indigo-700 dark:text-indigo-300 flex flex-wrap items-center justify-between gap-1">
+          <span>💡 <b>단어 탭</b>: 즉시 뜻·발음기호 &nbsp;|&nbsp; <b>문장/구간 드래그</b>: 선택한 구간 뜻 보기</span>
+          <span id="progressIndicator" class="font-bold">1 / 5 단락</span>
+        </div>
+
+        <!-- 지문/대화 스크립트 리스트 -->
+        <div id="scriptContainer" class="divide-y divide-slate-100 dark:divide-slate-800">
+          <!-- 동적 렌더링 -->
+        </div>
+
+        <!-- 지문 맨 끝: 이전 주제 / 다음 유사 토픽 / 새로운 토픽 -->
+        <div class="p-4 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800">
+          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2.5 text-center">학습을 마쳤나요? 다음 주제로 이어가 보세요!</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="goPreviousTopic()" id="btnPrevTopic"
+              class="py-2.5 px-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1">
+              <span>⬅️</span><span>이전 주제</span>
+            </button>
+            <button onclick="goSimilarTopic()" id="btnSimilarTopic"
+              class="py-2.5 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1">
+              <span>🔗</span><span>다음 유사 토픽</span>
+            </button>
+            <button onclick="goNewTopic()" id="btnNewTopic"
+              class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1">
+              <span>✨</span><span>새로운 토픽</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI 맞춤 토픽 즉석 생성기 -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+            ✨ AI 맞춤 3~5분 원어민 지문·소설·대화 만들기
+          </h3>
+          <span class="text-[11px] text-slate-500 dark:text-slate-400">3~5문장 단락 · 현재 레벨 반영</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="aiTopicInput" type="text" placeholder="예: 현지인이 매일 쓰는 카페/직장 표현, 연애 심리 유머, 짧은 추리 단편"
+            class="flex-1 text-xs sm:text-sm px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="aiGenerateBtn" onclick="generateAILesson()"
+            class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs sm:text-sm font-bold shadow-sm shrink-0 cursor-pointer">
+            생성
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-1.5 mt-2.5">
+          <button onclick="quickGenerate('재치있는 어른 유머와 언어유희')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer">😏 어른 유머</button>
+          <button onclick="quickGenerate('연애 심리와 플러팅 신호')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer">💘 연애 심리</button>
+          <button onclick="quickGenerate('신기한 뇌과학 생활 상식')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer">🧠 뇌과학 상식</button>
+          <button onclick="quickGenerate('알고 보면 야한 역사 속 이야기')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer">🏛️ 역사 비화</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 추천 토픽 라이브러리 ==================== -->
+    <section id="view-library" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">🎬 수준별 추천 토픽 & 영상</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">원하는 지문이나 2인 대화 주제를 선택해 바로 학습하세요.</p>
+        </div>
+        <div class="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+          <button onclick="setLibraryFilter('all')" id="libFilter-all" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer">전체</button>
+          <button onclick="setLibraryFilter('passage')" id="libFilter-passage" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer">영상 지문</button>
+          <button onclick="setLibraryFilter('novel')" id="libFilter-novel" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer">명작 소설</button>
+          <button onclick="setLibraryFilter('dialogue')" id="libFilter-dialogue" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer">2인 대화</button>
+        </div>
+      </div>
+      <div id="libraryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- ==================== TAB 3: 나만의 단어장 & 플래시카드 ==================== -->
+    <section id="view-vocab" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">🗂️ 나만의 단어·표현장</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">저장한 단어와 드래그 표현을 플래시카드로 복습하세요.</p>
+        </div>
+        <button id="flashcardToggleBtn" onclick="toggleFlashcardMode()"
+          class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+          🃏 플래시카드 복습
+        </button>
+      </div>
+
+      <!-- 플래시카드 영역 -->
+      <div id="flashcardContainer" class="hidden">
+        <div class="max-w-md mx-auto">
+          <div id="flashcardEl" onclick="flipFlashcard()" class="flip-card h-64 cursor-pointer select-none">
+            <div class="flip-card-inner relative w-full h-full">
+              <!-- 앞면 -->
+              <div class="flip-card-front absolute inset-0 bg-white dark:bg-slate-900 rounded-3xl border-2 border-indigo-200 dark:border-indigo-800 shadow-md p-6 flex flex-col items-center justify-center text-center">
+                <span class="text-[11px] font-bold text-indigo-500 uppercase tracking-wider mb-2">터치해서 뜻 확인</span>
+                <div id="fcWord" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white break-words"></div>
+                <div id="fcPhonetic" class="text-sm text-indigo-600 dark:text-indigo-400 font-mono mt-2"></div>
+                <button onclick="event.stopPropagation(); speakCurrentFlashcard();" class="mt-4 px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer">
+                  🔊 발음 듣기
+                </button>
+              </div>
+              <!-- 뒷면 -->
+              <div class="flip-card-back absolute inset-0 bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-3xl shadow-md p-6 flex flex-col items-center justify-center text-center">
+                <span id="fcPos" class="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold mb-2"></span>
+                <div id="fcMeaning" class="text-xl sm:text-2xl font-extrabold leading-snug"></div>
+                <div id="fcExample" class="text-xs text-indigo-100 mt-3 line-clamp-3"></div>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between mt-4">
+            <button onclick="prevFlashcard()" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">◀ 이전</button>
+            <span id="fcCounter" class="text-xs font-bold text-slate-500 dark:text-slate-400">1 / 1</span>
+            <button onclick="nextFlashcard()" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">다음 ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 단어 리스트 -->
+      <div id="vocabList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== TAB 4: 총 학습시간 관리 & 그래프 ==================== -->
+    <section id="view-stats" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">📊 총 학습시간 관리</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">일 · 주 · 월 단위 학습 기록을 한눈에 확인하세요.</p>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs">
+          <span class="text-slate-500 dark:text-slate-400 font-semibold">일일 목표:</span>
+          <select id="dailyGoalSelect" onchange="changeDailyGoal(this.value)"
+            class="rounded-xl px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100 cursor-pointer">
+            <option value="10">10분</option>
+            <option value="15" selected>15분</option>
+            <option value="30">30분</option>
+            <option value="60">60분</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 요약 카드 4개 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">총 누적 학습시간</p>
+          <p id="statTotalTime" class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">0분</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">오늘 학습시간</p>
+          <p id="statTodayTime" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">0분</p>
+          <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-2 overflow-hidden">
+            <div id="statGoalBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="statGoalPct" class="text-[10px] text-slate-400 mt-1">목표의 0%</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">연속 학습일</p>
+          <p id="statStreak" class="text-xl font-extrabold text-amber-500 mt-1">1일 🔥</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">최근 7일 일평균</p>
+          <p id="statAvgTime" class="text-xl font-extrabold text-violet-600 dark:text-violet-400 mt-1">0분</p>
+        </div>
+      </div>
+
+      <!-- 일/주/월 그래프 카드 -->
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 id="chartTitle" class="text-sm font-extrabold text-slate-900 dark:text-white">최근 7일 학습 추이</h3>
+          <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+            <button onclick="setChartPeriod('day')" id="chartBtn-day" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer">일 단위</button>
+            <button onclick="setChartPeriod('week')" id="chartBtn-week" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer">주 단위</button>
+            <button onclick="setChartPeriod('month')" id="chartBtn-month" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer">월 단위</button>
+          </div>
+        </div>
+        <div id="studyChartContainer" class="w-full h-56 flex items-end justify-between gap-2 sm:gap-4 pt-6 pb-2 px-1">
+          <!-- 막대 그래프 동적 렌더링 -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 드래그 선택 플로팅 액션 바 ==================== -->
+  <div id="selectionFloatingBar"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 hidden items-center gap-1.5 px-3 py-2 rounded-2xl bg-slate-900/95 dark:bg-indigo-950/95 text-white shadow-2xl border border-slate-700 dark:border-indigo-700 backdrop-blur-md max-w-[92vw]">
+    <button onclick="translateSelectedPhrase()"
+      class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold whitespace-nowrap cursor-pointer flex items-center gap-1">
+      🔍 선택한 구간 뜻 보기
+    </button>
+    <button onclick="speakSelectedPhrase()"
+      class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold whitespace-nowrap cursor-pointer">
+      🔊 듣기
+    </button>
+    <button onclick="hideSelectionBar(true)"
+      class="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer" aria-label="닫기">✕</button>
+  </div>
+
+  <!-- ==================== 단어 & 구간 뜻 바텀시트 ==================== -->
+  <div id="dictBackdrop" onclick="closeDictSheet()"
+    class="sheet-backdrop fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] hidden opacity-0"></div>
+
+  <div id="dictSheet"
+    class="sheet-panel fixed bottom-0 left-0 right-0 z-50 translate-y-full bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-700 shadow-2xl max-w-2xl mx-auto max-h-[82vh] overflow-y-auto">
+    <div class="p-5">
+      <!-- 드래그 핸들 -->
+      <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-4"></div>
+
+      <!-- 상단 헤더 -->
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="dictModeBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">단어 사전</span>
+            <span id="dictPos" class="text-xs font-semibold text-slate-500 dark:text-slate-400"></span>
+            <span id="dictSourceBadge" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold"></span>
+          </div>
+          <h3 id="dictWord" class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mt-1 break-words leading-snug"></h3>
+          <p id="dictPhonetic" class="text-sm font-mono text-indigo-600 dark:text-indigo-400 mt-0.5"></p>
+        </div>
+        <button onclick="closeDictSheet()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center shrink-0 cursor-pointer">✕</button>
+      </div>
+
+      <!-- 발음 듣기 버튼 (즉시 사용 가능) -->
+      <div class="flex flex-wrap items-center gap-2 mt-3">
+        <button onclick="speakDictText('en-US')" class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer">
+          🇺🇸 미국 발음
+        </button>
+        <button onclick="speakDictText('en-GB')" class="px-3 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950/60 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 text-xs font-bold cursor-pointer">
+          🇬🇧 영국 발음
+        </button>
+        <button onclick="speakDictText('en-US', 0.7)" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
+          🐢 느리게
+        </button>
+      </div>
+
+      <!-- 로딩 인디케이터 -->
+      <div id="dictLoading" class="hidden mt-4 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+        <div class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+        <span id="dictLoadingText">뜻과 발음기호를 빠르게 불러오는 중...</span>
+      </div>
+
+      <!-- 뜻 & 문맥 & 예문 본문 -->
+      <div id="dictContent" class="mt-4 space-y-3">
+        <div class="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60">
+          <p class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mb-1">핵심 뜻</p>
+          <p id="dictMeaning" class="text-base font-bold text-slate-900 dark:text-white leading-snug"></p>
+        </div>
+
+        <div id="dictContextBox" class="hidden p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+          <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">문맥 속 뉘앙스 / 설명</p>
+          <p id="dictContext" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed"></p>
+        </div>
+
+        <div id="dictExampleBox" class="hidden p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+          <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">예문</p>
+          <p id="dictExample" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- 하단 저장 버튼 -->
+      <div class="mt-5 flex gap-2">
+        <button id="saveVocabBtn" onclick="saveCurrentDictToVocab()"
+          class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition-colors cursor-pointer">
+          ⭐ 내 단어장에 저장
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 설정 및 독립 실행 모달 ==================== -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-5 shadow-2xl max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">⚙️ 앱 설정 및 단독 실행</h3>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-4 text-xs sm:text-sm">
+        <!-- API 키 설정 -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <label class="block font-bold text-slate-800 dark:text-slate-100 mb-1">🔑 Gemini API 키 (단독 실행 시 선택)</label>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+            기본 지문과 빠른 사전은 키 없이도 작동합니다. 단독 실행 시 AI 지문 생성 및 정밀 문맥 번역을 쓰려면 무료 키를 입력하세요.
+          </p>
+          <div class="flex gap-1.5">
+            <input id="apiKeyInput" type="password" placeholder="AIzaSy..."
+              class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white" />
+            <button onclick="saveApiKey()" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">저장</button>
+          </div>
+        </div>
+
+        <!-- HTML 다운로드 & 폰 설치 안내 -->
+        <div class="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 space-y-2.5">
+          <p class="font-bold text-indigo-900 dark:text-indigo-200">📱 스마트폰/PC 단독 실행 파일</p>
+          <button onclick="downloadStandaloneHTML()"
+            class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+            ⬇️ index.html 최신 버전 다운로드
+          </button>
+          <button id="pwaInstallBtn" onclick="installPWA()" class="hidden w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer">
+            📲 홈 화면에 앱으로 설치
+          </button>
+          <p class="text-[11px] text-indigo-800/80 dark:text-indigo-300/80 leading-relaxed">
+            • 내려받은 <b>index.html</b>을 폰에 저장해 삼성 인터넷/크롬으로 바로 열 수 있습니다.<br/>
+            • 주소창 없는 설치앱(PWA)이나 무료 APK 변환이 필요하면 <b>GitHub Pages</b>에 올린 뒤 접속하세요.
+          </p>
+        </div>
+
+        <!-- 데이터 초기화 -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+          <span class="text-xs text-slate-500 dark:text-slate-400">저장된 학습 기록 초기화</span>
+          <button onclick="confirmResetData()" class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 text-xs font-bold border border-rose-200 dark:border-rose-800 cursor-pointer">초기화</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 커스텀 확인 모달 (confirm() 대체) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-xs w-full p-5 shadow-2xl text-center">
+      <p id="confirmModalText" class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-4"></p>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">취소</button>
+        <button id="confirmModalOkBtn" class="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <!-- ==================== 애플리케이션 스크립트 ==================== -->
+  <script>
+    // =========================================================================
+    // 1. 내장 학습 콘텐츠 (3~5문장 단락 구성 · 3~5분 분량 · 유튜브 영상 주제 연동 + 명작 소설 + 2인 대화)
+    // =========================================================================
+    const BUILTIN_LESSONS = [
+      // --- [영상연동 지문 1 - 중급] 카페인이 우리를 깨어 있게 만드는 원리 (TED-Ed foLf5Bi9qXs 연동) ---
+      {
+        id: 'p-int-caffeine-vid',
+        mode: 'passage',
+        level: 'intermediate',
+        category: '생활과학 · 영상연동',
+        duration: '4분 30초',
+        youtubeId: 'foLf5Bi9qXs',
+        videoTitle: 'TED-Ed: How does caffeine keep us awake?',
+        title: 'How Caffeine Actually Tricks Your Tired Brain',
+        subtitle: '연동 영상(TED-Ed) 핵심 해설: 카페인이 뇌를 속여 잠을 깨우는 진짜 원리와 현지인 커피 표현',
+        sentences: [
+          {
+            chapter: 'Part 1 · Why We Hit an Afternoon Wall',
+            en: 'Ever feel like you hit a brick wall around two in the afternoon, even after a decent night of sleep? That heavy, foggy feeling is not just in your head—it is actually caused by a tiny molecule called adenosine. From the moment you roll out of bed, your brain burns energy and leaves adenosine behind like exhaust from a running engine. The longer you stay awake, the more it builds up, quietly nudging you to call it a day.',
+            ko: '충분히 잔 날에도 오후 2시쯤 갑자기 체력이 뚝 떨어지는(벽에 부딪힌) 느낌을 받은 적 있나요? 그 무겁고 멍한 기분은 기분 탓이 아니라 아데노신이라는 작은 분자 때문입니다. 아침에 침대에서 일어나는 순간부터 뇌는 에너지를 태우고, 시동 걸린 엔진의 배기가스처럼 아데노신을 남깁니다. 깨어 있는 시간이 길어질수록 아데노신이 쌓여 슬슬 하루를 마무리하고 자라고 신호를 보냅니다.'
+          },
+          {
+            chapter: 'Part 2 · The Clever Master of Disguise',
+            en: 'Here is where your morning cup of joe pulls off a brilliant trick. Caffeine happens to look almost identical to adenosine, so it slips right into the exact same receptors in your brain. Think of it like someone parking in your favorite spot before you can get there. Because caffeine blocks the door, your brain never gets the memo that it is supposed to be exhausted.',
+            ko: '바로 여기서 모닝커피 한 잔이 기발한 속임수를 씁니다. 카페인은 우연히도 아데노신과 모양이 거의 똑같아서 뇌 속의 똑같은 수용체에 쏙 들어가 버립니다. 내가 도착하기 전에 누군가 내 지정 주차 자리에 먼저 차를 대버린 것과 비슷하죠. 카페인이 입구를 막아버리기 때문에, 뇌는 자신이 피곤해야 한다는 메시지를 아예 전달받지 못합니다.'
+          },
+          {
+            chapter: 'Part 3 · Why You Need More Over Time',
+            en: 'At first, a single espresso makes you feel sharp, upbeat, and ready to tackle your whole to-do list. Yet your brain is pretty stubborn and catches on to the trick faster than you might expect. To fight back, it starts growing extra adenosine receptors, which is why one cup suddenly stops cutting it. Before you know it, you are reaching for a double shot just to feel baseline normal.',
+            ko: '처음에는 에스프레소 한 잔만 마셔도 머리가 맑고 기분이 좋아져 할 일 목록을 다 해치울 수 있을 것 같습니다. 하지만 뇌는 꽤 고집이 세서 생각보다 빨리 이 속임수를 눈치챕니다. 이에 맞서 뇌는 아데노신 수용체를 추가로 만들어 내는데, 바로 이 때문에 커피 한 잔으로는 어느새 성에 안 차게 됩니다. 정신을 차려 보면 그저 평범한 컨디션을 유지하려고 더블 샷을 찾고 있는 자신을 발견하죠.'
+          },
+          {
+            chapter: 'Part 4 · The Dreaded Crash & Smart Timing',
+            en: 'The catch is that adenosine never actually goes away while caffeine is hogging the seat; it just piles up outside the door. Once the caffeine wears off, all that pent-up tiredness rushes in at once, leaving you completely wiped out. If you want the boost without ruining your sleep, try cutting yourself off at least six hours before bedtime. That way, you can enjoy the buzz and still sleep like a baby at night.',
+            ko: '문제는 카페인이 자리를 독차지하고 있는 동안 아데노신이 사라지는 게 아니라 문밖에서 계속 쌓인다는 점입니다. 카페인 효과가 떨어지면 억눌려 있던 피로가 한꺼번에 밀려들어 완전히 방전되어 버립니다. 수면을 망치지 않으면서 각성 효과만 챙기려면 잠들기 최소 6시간 전에는 커피를 끊어 보세요. 그러면 기분 좋은 활력을 누리면서도 밤에는 아기처럼 푹 잘 수 있습니다.'
+          }
+        ]
+      },
+      // --- [영상연동 지문 2 - 중급] 끌림과 플러팅의 과학 (TED-Ed 169N81xAffQ 연동) ---
+      {
+        id: 'p-int-attraction-vid',
+        mode: 'passage',
+        level: 'intermediate',
+        category: '유머/연애 · 영상연동',
+        duration: '4분 15초',
+        youtubeId: '169N81xAffQ',
+        videoTitle: 'TED-Ed: The science of attraction',
+        title: 'The Science of Attraction: Why Chemistry Happens in Seconds',
+        subtitle: '연동 영상(TED-Ed) 핵심 해설: 첫눈에 반하는 화학작용과 오감이 연애 상대를 고르는 놀라운 방식',
+        sentences: [
+          {
+            chapter: 'Part 1 · More Than Just a Pretty Face',
+            en: 'We love to say that romance is all about destiny, yet your five senses are actually running a secret background check the second you meet someone. Before you even get past "Hey, how is it going?", your eyes, nose, and ears are already voting on whether there is a spark. Attraction is basically a split-second negotiation happening behind the scenes. Most of the time, you fall for someone long before your logical brain even gets a say.',
+            ko: '우리는 연애가 전부 운명이라고 말하길 좋아하지만, 사실 누군가를 만나는 순간 오감이 몰래 배경 조사를 시작합니다. "안녕, 잘 지냈어?"라는 인사가 끝나기도 전에 눈과 코, 귀는 이미 스파크가 튀는지 투표를 마칩니다. 끌림이란 기본적으로 무대 뒤에서 벌어지는 찰나의 협상인 셈이죠. 대부분의 경우, 이성적인 뇌가 한마디 거들기도 전에 이미 상대에게 반해 버립니다.'
+          },
+          {
+            chapter: 'Part 2 · The Hidden Power of Scent and Voice',
+            en: 'Believe it or not, your nose might be the pickiest matchmaker you have. Humans subtly pick up natural chemical signals that hint at a partner’s immune system, which helps explain why someone’s scent can feel strangely comforting out of the blue. Your ears play along too—a warm, relaxed voice tends to put people at ease right away. Sometimes a cheeky laugh or a playful tone does way more heavy lifting than a rehearsed pickup line.',
+            ko: '믿기 어렵겠지만, 당신의 코가 가장 까다로운 중매쟁이일지도 모릅니다. 인간은 상대의 면역 체계를 암시하는 자연스러운 화학 신호를 은근히 감지하는데, 그래서 어떤 사람의 향기가 느닷없이 묘하게 편안하게 느껴지는 것입니다. 귀도 한몫합니다. 따뜻하고 여유로운 목소리는 상대를 즉시 안심시키죠. 때로는 장난스러운 웃음소리나 유쾌한 말투가 연습해 온 작업 멘트보다 훨씬 큰 역할을 해냅니다.'
+          },
+          {
+            chapter: 'Part 3 · The Moment of Truth: The First Kiss',
+            en: 'Then comes the ultimate deal-breaker: the first kiss. Scientists point out that a kiss is a wildly intense exchange of touch, taste, and scent all packed into one brief moment. Plenty of people have admitted that a bad first kiss killed their crush on the spot, even when everything else seemed perfect on paper. On the flip side, when the timing clicks, your brain floods with dopamine and makes you want to lean in for more.',
+            ko: '그다음엔 결정적인 승부처인 첫 키스가 찾아옵니다. 과학자들은 키스가 촉각, 미각, 후각이 짧은 한순간에 폭발적으로 오가는 강렬한 정보 교환이라고 지적합니다. 스펙상 모든 게 완벽해 보였는데도 어색한 첫 키스 한 번에 호감이 그 자리에서 식어 버렸다고 고백하는 사람들이 꽤 많죠. 반대로 호흡이 딱 맞아떨어지면 뇌에 도파민이  쏟아져 나와 상대를 더 가까이 끌어당기고 싶어집니다.'
+          },
+          {
+            chapter: 'Part 4 · Why Mystery Beats Trying Too Hard',
+            en: 'Once attraction kicks in, your adrenaline spikes—which is why your palms get sweaty and you suddenly forget how to form a normal sentence. Instead of stressing over being flawless, embrace a little playful banter and let your guard down slightly. Real chemistry rarely comes from showing off; it grows when both people feel seen, amused, and just a tiny bit intrigued. After all, the best kind of flirting leaves just enough mystery to keep the other person guessing.',
+            ko: '일단 끌림이 시작되면 아드레날린이 치솟는데, 그래서 손바닥에 땀이 나고 갑자기 평범한 문장조차 제대로 못 만들게 됩니다. 완벽해 보이려고 애쓰기보다는 가벼운 티키타카 농담을 즐기며 긴장을 살짝 풀어 보세요. 진짜 케미는 잘난 척에서 나오지 않습니다. 서로가 이해받고, 즐겁고, 살짝 호기심이 생길 때 자라나죠. 결국 최고의 플러팅은 상대가 계속 궁금해하도록 적당한 신비감을 남겨두는 것입니다.'
+          }
+        ]
+      },
+      // --- [영상연동 지문 3 - 초급] 30일 동안 새로운 습관 도전하기 (TED UNP03fDSj1U 연동) ---
+      {
+        id: 'p-beg-30days-vid',
+        mode: 'passage',
+        level: 'beginner',
+        category: '자기계발 · 영상연동',
+        duration: '3분 30초',
+        youtubeId: 'UNP03fDSj1U',
+        videoTitle: 'TED: Try something new for 30 days - Matt Cutts',
+        title: 'Try Something New for Just 30 Days',
+        subtitle: '연동 영상(TED) 핵심 해설: 딱 30일만 작은 도전을 해보면 인생과 자신감이 달라지는 이유',
+        sentences: [
+          {
+            chapter: 'Part 1 · Getting Out of a Daily Rut',
+            en: 'Do you ever feel like every week looks exactly the same? You wake up, go to work, scroll on your phone, and before you know it, another month has flown by. A few years ago, a regular guy felt stuck in that exact same rut and decided to shake things up. His idea was super simple: pick one small thing you have always wanted to try and do it every day for thirty days.',
+            ko: '매주가 똑같이 반복된다는 느낌을 받은 적 있나요? 일어나서 출근하고, 폰을 보다가 정신을 차리면 어느새 또 한 달이 훌쩍 지나가 버립니다. 몇 년 전, 한 평범한 사람도 딱 그런 매너리즘에 빠져 변화를 주기로 결심했습니다. 그의 아이디어는 아주 단순했습니다. 늘 해보고 싶었던 작은 일 하나를 골라 30일 동안 매일 해보는 것이었죠.'
+          },
+          {
+            chapter: 'Part 2 · Time Flies Anyway, So Make It Count',
+            en: 'Thirty days sounds short, yet it is actually the sweet spot for building a new habit or kicking an old one. He started by taking one photo every single day, and suddenly he could remember where he was and how he felt all month long. Instead of the days blurring together, every morning felt a little more memorable. The next thirty days are going to pass whether you like it or not, so why not spend them doing something fun?',
+            ko: '30일은 짧게 들리지만, 사실 새 습관을 들이거나 나쁜 습관을 끊기에 딱 좋은 황금 기간입니다. 그는 매일 사진 한 장씩 찍는 것부터 시작했고, 놀랍게도 한 달 내내 자신이 어디 있었고 어떤 기분이었는지 생생하게 기억하게 되었습니다. 하루하루가 흐릿하게 지나가는 대신 매일 아침이 조금 더 특별해졌죠. 다가올 30일은 좋든 싫든 어차피 지나갈 테니, 재미있는 일로 채워보는 게 어떨까요?'
+          },
+          {
+            chapter: 'Part 3 · Small Changes Stick Better Than Big Ones',
+            en: 'After that first win, his confidence shot up and he tried even bigger challenges like biking to work, giving up sugar, and even writing a short novel. He learned that big, crazy challenges are thrilling, even if you only do them once. However, small and sustainable tweaks—like reading ten pages before bed or walking after dinner—are the ones that truly stick for life. You do not need to be a superhero; you just need to show up for thirty days.',
+            ko: '첫 성공 이후 자신감이 껑충 뛴 그는 자전거 출근하기, 설탕 끊기, 심지어 짧은 소설 쓰기 같은 더 큰 도전에도 나섰습니다. 그는 거창하고 대담한 도전은 딱 한 번만 해도 짜릿하다는 걸 배웠습니다. 하지만 자기 전 10쪽 읽기나 저녁 후 산책처럼 작고 지속 가능한 변화야말로 평생 습관으로 남습니다. 슈퍼히어로가 될 필요는 없습니다. 그저 30일 동안 매일 출석 도장만 찍으면 됩니다.'
+          }
+        ]
+      },
+      // --- [영상연동 지문 4 - 고급] 우리가 꿈을 꾸는 진짜 이유 (TED-Ed 2W85Dwxx218 연동) ---
+      {
+        id: 'p-adv-dream-vid',
+        mode: 'passage',
+        level: 'advanced',
+        category: '뇌과학 · 영상연동',
+        duration: '4분 50초',
+        youtubeId: '2W85Dwxx218',
+        videoTitle: 'TED-Ed: Why do we dream?',
+        title: 'Why Do We Dream? Inside the Brain’s Night Shift',
+        subtitle: '연동 영상(TED-Ed) 핵심 해설: 잠든 사이 뇌가 기억을 정리하고 감정을 치유하는 야간 작업의 비밀',
+        sentences: [
+          {
+            chapter: 'Part 1 · The Midnight Theater in Your Head',
+            en: 'Have you ever woken up from a bizarre dream where you were showing up to a high school exam in your pajamas—only to wonder what on earth your brain was trying to pull? For centuries, philosophers and poets treated dreams as cryptic prophecies or hidden wish lists. Modern neuroscience, however, paints a much more practical picture: while your body powers down, your brain clocks in for an intense night shift. Far from being random noise, dreaming appears to be essential maintenance for memory and emotional balance.',
+            ko: '잠옷 차림으로 고등학교 시험장에 들어가는 기괴한 꿈에서 깨어나 "대체 내 뇌가 무슨 장난을 치려는 거지?" 하고 어리둥절했던 적 있나요? 수 세기 동안 철학자와 시인들은 꿈을 암호 같은 예언이나 숨겨진 욕망의 목록으로 여겼습니다. 하지만 현대 신경과학은 훨씬 실용적인 그림을 제시합니다. 몸이 전원을 끄는 동안 뇌는 강도 높은 야간 근무에 돌입한다는 것이죠. 꿈은 무작위 잡음이 아니라 기억과 감정 균형을 위한 필수 정비 작업으로 보입니다.'
+          },
+          {
+            chapter: 'Part 2 · Sorting What to Keep and What to Toss',
+            en: 'Throughout the day, your mind absorbs an overwhelming flood of faces, conversations, and trivial details. During deep dreaming stages, your brain acts like a ruthless librarian, deciding which memories deserve a permanent shelf and which ones can be tossed in the trash. Studies show that people who get solid dream-rich sleep navigate tricky mazes and retain new vocabulary noticeably better the next morning. In short, sleeping on a problem is not just a figure of speech—it is literally how your mind connects the dots.',
+            ko: '하루 종일 우리의 마음은 수많은 얼굴, 대화, 사소한 정보의 홍수를 흡수합니다. 깊은 꿈 단계 동안 뇌는 냉철한 사서처럼 어떤 기억을 영구 서가에 꽂고 어떤 것을 쓰레기통에 버릴지 결정합니다. 연구에 따르면 꿈이 풍부한 숙면을 취한 사람들은 다음 날 아침 복잡한 미로를 더 잘 빠져나가고 새 어휘도 눈에 띄게 잘 기억합니다. 요컨대 "하룻밤 자고 생각해 본다"는 말은 단순한 관용구가 아니라 실제로 뇌가 퍼즐 조각을 맞추는 방식입니다.'
+          },
+          {
+            chapter: 'Part 3 · Overnight Emotional Therapy',
+            en: 'Dreams also serve as a built-in emotional buffer that takes the sting out of painful or embarrassing experiences. When you dream, stress chemicals like norepinephrine drop dramatically, letting you replay tense memories in a safe, low-stakes simulator. That is why a crisis that felt unbearable at midnight often looks surprisingly manageable over morning coffee. Even those weird nightmares may be your brain rehearsing worst-case scenarios so you will not freeze up if trouble strikes in real life.',
+            ko: '꿈은 또한 고통스럽거나 민망한 경험의 가시를 빼주는 내장형 감정 완충 장치 역할을 합니다. 꿈을 꿀 때는 노르에피네프린 같은 스트레스 화학물질이 급격히 줄어들어, 긴장됐던 기억을 안전한 시뮬레이터 안에서 다시 재생해 볼 수 있습니다. 자정 무렵에는 견딜 수 없을 것 같던 위기가 아침 커피를 마실 때쯤 놀랍도록 감당할 만해 보이는 이유가 바로 이것이죠. 심지어 기괴한 악몽조차 현실에서 위기가 닥쳤을 때 얼어붙지 않도록 뇌가 최악의 시나리오를 리허설하는 과정일 수 있습니다.'
+          },
+          {
+            chapter: 'Part 4 · Creativity Unleashed After Dark',
+            en: 'Perhaps the coolest perk of dreaming is that your brain’s strict inner critic finally steps out of the room. Without rigid logic policing every thought, unrelated ideas collide in unexpected ways, sparking breakthroughs that waking focus often misses. From famous melodies to scientific discoveries, history is packed with eureka moments born right after waking up. So next time you wake up with a wild half-remembered story, jot it down before it slips through your fingers—it might be your subconscious handing you a gem.',
+            ko: '꿈의 가장 멋진 혜택은 아마도 뇌 속의 엄격한 내면 비평가가 마침내 자리를 비워준다는 점일 것입니다. 모든 생각을 검열하는 딱딱한 논리가 사라지면, 무관해 보이던 아이디어들이 뜻밖의 방식으로 충돌하며 깨어 있을 땐 놓치던 돌파구를 만들어 냅니다. 유명한 멜로디부터 과학적 발견까지, 역사는 잠에서 깨어난 직후 탄생한 유레카의 순간들로 가득합니다. 그러니 다음에 반쯤 기억나는 기발한 꿈을 꾸고 깨어나면 손가락 사이로 빠져나가기 전에 얼른 메모해 두세요. 무의식이 건네준 보석일지도 모르니까요.'
+          }
+        ]
+      },
+      // --- [명작 소설 1 - 초급/중급] O. 헨리 - 크리스마스 선물 (The Gift of the Magi · 쉬운 현대 영어 각색 · 8단락) ---
+      {
+        id: 'novel-magi',
+        mode: 'novel',
+        level: 'beginner',
+        category: '명작 단편소설 · O. 헨리',
+        duration: '7분 (8단락)',
+        youtubeId: '',
+        title: 'The Gift of the Magi (크리스마스 선물)',
+        subtitle: 'O. 헨리 원작(1905) 쉬운 현대 영어 각색 · 가난하지만 서로를 깊이 사랑한 부부의 감동적인 반전 이야기',
+        sentences: [
+          {
+            chapter: 'Chapter 1 · One Dollar and Eighty-Seven Cents',
+            en: 'One dollar and eighty-seven cents. That was all the money Della had in the entire world, and sixty cents of it was in tiny copper pennies. She counted it three times, hoping the number would somehow magically grow, yet it stayed stubbornly the same. Tomorrow was Christmas Day, and she still had nothing to buy a proper gift for her beloved husband, Jim. With a heavy sigh, Della flopped down on the worn-out couch and let out a quiet cry.',
+            ko: '1달러 87센트. 그것이 델라가 가진 전 재산이었고, 그중 60센트는 자잘한 구리 동전들이었습니다. 혹시라도 숫자가 마법처럼 늘어나지 않을까 싶어 세 번이나 다시 세어 보았지만, 금액은 야속하게도 그대로였습니다. 내일은 크리스마스인데, 사랑하는 남편 짐에게 그럴듯한 선물 하나 사줄 돈이 없었습니다. 깊은 한숨과 함께 델라는 낡은 소파에 털썩 주저앉아 조용히 눈물을 흘렸습니다.'
+          },
+          {
+            chapter: 'Chapter 2 · Two Priceless Treasures',
+            en: 'Jim and Della lived in a tiny furnished apartment that cost eight dollars a week, and Jim’s paycheck barely covered the bills. Even so, whenever Jim came home, Della wrapped him in a warm hug that made the whole shabby room glow. In this modest home, there were only two things the couple felt truly proud of. One was Jim’s antique gold pocket watch, handed down from his grandfather, and the other was Della’s gorgeous, cascading chestnut hair.',
+            ko: '짐과 델라는 일주일에 8달러짜리 작은 가구 딸린 아파트에 살았고, 짐의 월급은 겨우 생활비를 감당할 뿐이었습니다. 그래도 짐이 집에 돌아올 때마다 델라가 따뜻하게 안아주면 낡은 방 전체가 환하게 빛났습니다. 이 소박한 집에는 부부가 진심으로 자랑스러워하는 보물이 딱 두 가지 있었습니다. 하나는 할아버지께 물려받은 짐의 고풍스러운 금 회중시계였고, 다른 하나는 폭포수처럼 흐르는 델라의 아름다운 밤색 머리카락이었습니다.'
+          },
+          {
+            chapter: 'Chapter 3 · A Sudden, Brave Idea',
+            en: 'Wiping her tears, Della walked over to the narrow mirror between the windows and let her long hair fall loose. It rippled down past her knees like a shining brown waterfall, catching the pale winter sunlight. She stared at her reflection for a long moment, her heart beating fast as a bold idea took shape. Quickly pinning her hair back up, she grabbed her old brown jacket and dashed down the stairs into the chilly street.',
+            ko: '눈물을 닦아낸 델라는 창문 사이의 좁은 거울 앞으로 걸어가 긴 머리를 풀어 내렸습니다. 머리카락은 옅은 겨울 햇살을 받으며 빛나는 갈색 폭포처럼 무릎 아래까지 물결치며 흘러내렸습니다. 대담한 생각이 떠오르며 심장이 빠르게 뛰는 가운데, 그녀는 거울 속 자신의 모습을 한참 동안 바라보았습니다. 서둘러 머리를 다시 묶어 올린 그녀는 낡은 갈색 재킷을 챙겨 입고 쌀쌀한 거리로 계단을 뛰어 내려갔습니다.'
+          },
+          {
+            chapter: 'Chapter 4 · Madame Sofronie’s Hair Shop',
+            en: 'She stopped out of breath in front of a small shop with a sign that read, "Hair Goods of All Kinds." Inside, a brisk woman named Madame Sofronie lifted Della’s thick hair in her hands and weighed it carefully. "Twenty dollars," the woman said flatly, without blinking an eye. "Give it to me quick," Della whispered, and for the next two hours she flew from store to store on rosy wings, hunting for the perfect present.',
+            ko: '그녀는 "각종 모발 용품"이라는 간판이 걸린 작은 가게 앞에서 숨을 헐떡이며 멈춰 섰습니다. 안에서 소프로니 부인이라는 싹싹하지만 무뚝뚝한 여인이 델라의 풍성한 머리카락을 손으로 들어 올려 무게를 꼼꼼히 가늠했습니다. "20달러." 여인이 눈 하나 깜짝 않고 단호하게 말했습니다. "얼른 주세요." 델라가 속삭였고, 그 후 두 시간 동안 그녀는 완벽한 선물을 찾아 장밋빛 날개를 단 듯 가게마다 날아다녔습니다.'
+          },
+          {
+            chapter: 'Chapter 5 · The Platinum Watch Chain',
+            en: 'At last, she spotted it in a quiet jewelry shop window: a sleek, simple platinum watch chain that looked as though it had been crafted just for Jim. Jim’s grand gold watch was stunning, yet he always felt embarrassed pulling it out because it only had an old leather strap. The chain cost twenty-one dollars, leaving Della with just eighty-seven cents in her purse. Still, she hurried home beaming with pride, clutching the little box tightly to her chest.',
+            ko: '마침내 그녀는 조용한 보석상 진열장에서 그것을 발견했습니다. 마치 짐만을 위해 만든 것처럼 세련되고 단정한 백금 시계줄이었습니다. 짐의 멋진 금시계는 훌륭했지만, 낡은 가죽 끈만 달려 있어 그는 늘 시계를 꺼낼 때마다 민망해하곤 했습니다. 시계줄은 21달러였고, 델라의 지갑에는 고작 87센트만 남았습니다. 그래도 그녀는 작은 상자를 가슴에 꼭 품은 채 뿌듯한 미소를 띠며 집으로 서둘러 돌아왔습니다.'
+          },
+          {
+            chapter: 'Chapter 6 · Waiting for Jim’s Footsteps',
+            en: 'Back at the apartment, Della heated up her curling iron and did her best to style her tiny, cropped curls. Looking in the mirror, she worried she looked more like a mischievous schoolboy than a wife. At seven o’clock sharp, she heard Jim’s familiar footsteps climbing the stairs, and her knees went a little weak. "Please, make him still think I am pretty," she whispered under her breath as the door swung open.',
+            ko: '아파트로 돌아온 델라는 고데기를 달궈 짧게 잘린 머리에 정성껏 컬을 넣었습니다. 거울을 보니 아내라기보다 장난꾸러기 남학생 같아 보여 걱정이 앞섰습니다. 정확히 7시, 계단을 올라오는 짐의 익숙한 발소리가 들리자 그녀의 무릎에서 힘이 살짝 빠졌습니다. 문이 열리려는 순간, 그녀는 나지막이 속삭였습니다. "제발, 짐이 아직도 나를 예쁘다고 생각해 주길."'
+          },
+          {
+            chapter: 'Chapter 7 · A Puzzling Look on Jim’s Face',
+            en: 'Jim stepped inside, looking thin and tired from the cold wind, and froze the moment his eyes landed on Della. His expression was neither anger nor disappointment—it was a strange, unreadable stillness that frightened her even more. Della rushed to him, explaining that she could not bear to let Christmas pass without giving him a gift, and that her hair would grow back in no time. Slowly snapping out of his daze, Jim wrapped his arms around her and pulled a paper-wrapped package from his coat pocket.',
+            ko: '찬 바람에 야위고 지친 모습으로 들어선 짐은 델라를 보자마자 그 자리에 얼어붙고 말았습니다. 그의 표정은 화난 것도, 실망한 것도 아닌 기묘하고 읽을 수 없는 정적이어서 델라를 더 겁나게 했습니다. 델라는 그에게 달려가 선물 없이 크리스마스를 넘길 수 없었고 머리는 금방 다시 자랄 거라고 서둘러 설명했습니다. 천천히 멍한 상태에서 깨어난 짐은 그녀를 꼭 끌어안고 코트 주머니에서 종이로 싼 꾸러미를 꺼냈습니다.'
+          },
+          {
+            chapter: 'Chapter 8 · The Wisest Gift Givers of All',
+            en: 'Della tore open the paper and gasped—inside lay the exact set of gorgeous tortoiseshell hair combs she had admired in a shop window for months. Tears spilled over, yet she smiled bravely and held out the gleaming platinum chain, asking to see Jim’s watch right away. Instead of reaching for his pocket, Jim sank onto the couch with a gentle laugh and said, "Della, let us put our presents away for a while. I sold the watch to get the money to buy your combs." They may have looked foolish to the outside world, yet in giving away their greatest treasures for each other, they were the wisest gift givers of all.',
+            ko: '델라가 포장지를 뜯고 숨을 들이켰습니다. 안에는 그녀가 몇 달 동안 가게 진열장에서 넋을 놓고 바라보던 바로 그 아름다운 거북등 머리빗 세트가 들어 있었습니다. 눈물이 쏟아졌지만 그녀는 씩씩하게 미소 지으며 반짝이는 백금 시계줄을 내밀고 얼른 시계를 보여 달라고 했습니다. 주머니에 손을 넣는 대신, 짐은 부드럽게 웃으며 소파에 주저앉아 말했습니다. "델라, 우리 선물은 잠시 치워두자. 당신 빗을 살 돈을 마련하려고 시계를 팔았거든." 겉보기엔 어리석어 보였을지 몰라도, 서로를 위해 가장 귀한 보물을 내어준 두 사람은 세상에서 가장 지혜로운 선물을 나눈 이들이었습니다.'
+          }
+        ]
+      },
+      // --- [명작 소설 2 - 중급] 이상한 나라의 앨리스 (Alice's Adventures in Wonderland · 쉬운 현대 영어 각색 · 7단락) ---
+      {
+        id: 'novel-alice',
+        mode: 'novel',
+        level: 'intermediate',
+        category: '명작 판타지소설 · 루이스 캐럴',
+        duration: '6분 30초 (7단락)',
+        youtubeId: '',
+        title: 'Alice’s Adventures in Wonderland (이상한 나라의 앨리스)',
+        subtitle: '루이스 캐럴 원작(1865) 쉬운 현대 영어 각색 · 토끼 굴로 뛰어든 앨리스의 기발하고 재치 넘치는 모험',
+        sentences: [
+          {
+            chapter: 'Chapter 1 · Down the Rabbit-Hole',
+            en: 'Alice was beginning to get terribly bored sitting beside her sister on the riverbank with nothing to do. Twice she peeked into the book her sister was reading, yet it had no pictures and no conversations—what on earth is the use of a book like that? Just as the warm afternoon sun was making her sleepy, a White Rabbit with pink eyes dashed right past her. What really caught Alice off guard was hearing the rabbit mutter, "Oh dear! I shall be too late!" as he pulled a pocket watch straight out of his waistcoat.',
+            ko: '앨리스는 강둑에서 언니 옆에 앉아 아무것도 하지 않으려니 몹시 지루해지기 시작했습니다. 언니가 읽는 책을 두 번이나 슬쩍 들여다보았지만, 그림도 대화도 전혀 없었습니다. 대체 그런 책이 무슨 쓸모가 있을까요? 따스한 오후 햇살에 막 졸음이 쏟아지려는 순간, 분홍빛 눈을 가진 흰 토끼 한 마리가 바로 옆을 휙 지나갔습니다. 앨리스를 진짜 깜짝 놀라게 한 건, 토끼가 조끼 주머니에서 회중시계를 척 꺼내며 "아이쿠, 너무 늦겠네!"라고 중얼거리는 소리였습니다.'
+          },
+          {
+            chapter: 'Chapter 2 · A Never-Ending Fall',
+            en: 'Burning with curiosity, Alice jumped to her feet and chased the rabbit across the field until he popped down a large rabbit-hole under the hedge. Without stopping to think about how she would ever get back out, Alice dove straight in after him. The tunnel dipped straight down like a deep well, yet she fell so slowly that she had plenty of time to look around. Passing shelves lined with maps and an empty jar labeled "Orange Marmalade," she wondered aloud if she might fall all the way through the center of the earth.',
+            ko: '호기심이 불타오른 앨리스는 벌떡 일어나 들판을 가로질러 토끼를 쫓아갔고, 토끼는 울타리 아래 커다란 굴속으로 쏙 들어가 버렸습니다. 나중에 어떻게 다시 기어 나올지 생각할 겨를도 없이, 앨리스는 그 뒤를 따라 곧장 뛰어들었습니다. 굴은 깊은 우물처럼 수직으로 떨어졌지만, 낙하 속도가 워낙 느려 사방을 둘러볼 여유가 충분했습니다. 지도와 "오렌지 마멀레이드"라고 적힌 빈 병이 놓인 선반들을 지나치며, 그녀는 이러다 지구 반대편까지 뚫고 나가는 건 아닌지 혼잣말을 했습니다.'
+          },
+          {
+            chapter: 'Chapter 3 · "Drink Me" and the Tiny Golden Key',
+            en: 'At last, Alice landed softly on a pile of dry leaves in a long, dimly lit hall surrounded by locked doors. On a small glass table in the middle lay a tiny golden key that fit only one miniature door behind a curtain. Peering through it, she spotted the loveliest garden filled with bright flowers and cool fountains, though she could not even fit her head through the doorway. Turning back to the table, she noticed a little bottle with a paper tag tied around its neck that boldly said, "DRINK ME."',
+            ko: '마침내 앨리스는 잠긴 문들로 둘러싸인 길고 어스름한 복도의 마른 나뭇잎 더미 위에 사뿐히 착지했습니다. 한가운데 작은 유리 탁자 위에는 커튼 뒤의 아주 조그만 문 하나에만 딱 맞는 작은 황금 열쇠가 놓여 있었습니다. 그 문 너머를 들여다보니 화사한 꽃과 시원한 분수가 가득한 꿈같은 정원이 펼쳐져 있었지만, 머리조차 들어갈 수 없을 만큼 문이 작았습니다. 탁자로 돌아서자 목에 "나를 마셔요"라고 굵게 적힌 종이 꼬리표가 달린 작은 병이 눈에 띄었습니다.'
+          },
+          {
+            chapter: 'Chapter 4 · Shrinking Like a Telescope',
+            en: 'Being a sensible girl, Alice checked the bottle carefully to make sure it was not marked "poison" before taking a cautious sip. To her delight, it tasted like a wild mix of cherry tart, custard, pineapple, and warm buttered toast, so she polished it off in seconds. "What a curious feeling!" Alice exclaimed, watching herself shrink down like a folding telescope until she was barely ten inches tall. Happily, she was now the perfect size for the little door—only to realize she had left the golden key way up on the glass table.',
+            ko: '영리한 소녀였던 앨리스는 병에 "독약"이라고 적혀 있지 않은지 꼼꼼히 확인한 뒤 조심스럽게 한 모금 마셔 보았습니다. 놀랍게도 체리 타르트, 커스터드, 파인애플, 따뜻한 버터 토스트가 한데 섞인 황홀한 맛이어서 순식간에 다 비워버렸습니다. "정말 묘한 기분이네!" 앨리스가 외치자, 그녀의 몸은 접이식 망원경처럼 줄어들어 겨우 10인치(약 25cm) 크기가 되었습니다. 이제 작은 문에 딱 맞는 키가 되어 기뻐했지만, 아뿔싸—황금 열쇠를 저 높은 유리 탁자 위에 두고 온 걸 깨달았습니다.'
+          },
+          {
+            chapter: 'Chapter 5 · Advice from the Cheshire Cat',
+            en: 'After several more wild size changes and a swim through a pool of her own tears, Alice finally wandered into a quiet forest. Perched high on a tree branch sat a wide-eyed Cheshire Cat with an enormous grin stretching from ear to ear. "Would you tell me, please, which way I ought to go from here?" Alice asked politely. "That depends a good deal on where you want to get to," the Cat replied smoothly, adding that if she did not care where she ended up, then any road would do just fine.',
+            ko: '몇 차례 더 기상천외한 키 변화를 겪고 자신의 눈물 웅덩이를 헤엄쳐 나온 뒤, 앨리스는 마침내 고요한 숲속으로 들어섰습니다. 높은 나뭇가지 위에는 양쪽 귀까지 찢어질 듯 환하게 웃고 있는 체셔 고양이가 앉아 있었습니다. "저기요, 여기서 어느 길로 가야 할지 알려주실 수 있나요?" 앨리스가 정중히 물었습니다. "그건 네가 어디에 가고 싶은지에 따라 크게 달라지지." 고양이가 능청스럽게 답하며, 어디든 상관없다면 어느 길로 가도 마찬가지라고 덧붙였습니다.'
+          },
+          {
+            chapter: 'Chapter 6 · A Mad Tea-Party Stuck at Six O’Clock',
+            en: 'Following the Cat’s hint, Alice stumbled upon a long table set under a shady tree where the Mad Hatter and the March Hare were having tea. "No room! No room!" they shouted the instant they saw her, even though dozens of empty chairs lined the table. Ignoring them, Alice sat right down and soon discovered why the tea cups never stopped moving down the table. Ever since the Hatter had a falling-out with Time himself, it had been stuck at six o’clock—always tea-time, with no pause to even wash the dishes.',
+            ko: '고양이의 힌트를 따라간 앨리스는 그늘진 나무 아래 긴 식탁에서 모자장수와 삼월 토끼가 티타임을 갖는 장면을 마주쳤습니다. 빈 의자가 수십 개나 있는데도 그들은 앨리스를 보자마자 "자리 없어! 자리 없어!"라고 소리쳤습니다. 아랑곳하지 않고 털썩 앉은 앨리스는 곧 찻잔들이 왜 식탁을 따라 계속 옆으로 옮겨지는지 알게 되었습니다. 모자장수가 ‘시간’과 크게 다툰 이후로 시계가 늘 저녁 6시에 멈춰 버려, 설거지할 틈조차 없이 영원한 티타임이 이어지고 있었던 것입니다.'
+          },
+          {
+            chapter: 'Chapter 7 · Waking Up From a Wonderful Dream',
+            en: 'Eventually, Alice found her way into the Queen of Hearts’ grand garden, where playing cards argued loudly and the Queen shouted "Off with their heads!" at the slightest annoyance. When a chaotic courtroom trial broke out over a plate of stolen tarts, Alice suddenly began growing back to her full height and lost all fear of them. "Who cares for you? You are nothing but a pack of cards!" she declared boldly as the whole deck swirled into the air like autumn leaves. In the next heartbeat, she blinked awake with her head resting in her sister’s lap, eager to share every bizarre detail of her unforgettable adventure.',
+            ko: '결국 앨리스는 하트 여왕의 거대한 정원에 들어섰는데, 그곳에서는 트럼프 카드들이 시끄럽게 다투고 여왕은 조금만 심기가 불편해도 "목을 쳐라!"라고 외쳐댔습니다. 도둑맞은 타르트 한 접시를 두고 엉망진창인 재판이 벌어지자, 앨리스는 갑자기 원래 키로 쑥쑥 자라나며 그들에 대한 두려움을 완전히 떨쳐냈습니다. "너희 따위가 뭐가 무서워? 기껏해야 카드 한 벌뿐이잖아!" 그녀가 당당히 외치자 카드 뭉치 전체가 가을 낙엽처럼 공중으로 흩날렸습니다. 바로 다음 순간, 그녀는 언니의 무릎을 베고 눈을 떴으며, 잊지 못할 모험의 기발한 이야기들을 당장 들려주고 싶어 들떴습니다.'
+          }
+        ]
+      },
+      // --- [명작 소설 3 - 고급] 셜록 홈즈 단편 (The Red-Headed League · 쉬운 현대 영어 각색 · 6단락) ---
+      {
+        id: 'novel-sherlock',
+        mode: 'novel',
+        level: 'advanced',
+        category: '명작 추리소설 · 코난 도일',
+        duration: '6분 (6단락)',
+        youtubeId: '',
+        title: 'Sherlock Holmes: The Red-Headed League (붉은 머리 연맹)',
+        subtitle: '아서 코난 도일 원작(1891) 현대 영어 각색 · 붉은 머리카락만으로 거액을 주던 수상한 일자리의 진실',
+        sentences: [
+          {
+            chapter: 'Chapter 1 · A Very Unusual Visitor on Baker Street',
+            en: 'One crisp autumn afternoon, Dr. Watson dropped by 221B Baker Street to find Sherlock Holmes deep in conversation with a stout, fiery-haired pawnbroker named Jabez Wilson. With a quick glance at Wilson’s hands, cufflinks, and ink-stained fingers, Holmes casually deduced that the man had done manual labor, visited China, and spent weeks doing nonstop writing. Wilson’s jaw dropped at this effortless display of deduction before he pulled a crumpled newspaper ad from his pocket. "It is the strangest thing that has ever happened to me, Mr. Holmes," he said, eager to lay out his bizarre story.',
+            ko: '어느 선선한 가을 오후, 왓슨 박사가 베이커가 221B번지에 들렀을 때 셜록 홈즈는 불타는 듯한 붉은 머리의 건장한 전당포 주인 제이베즈 윌슨과 깊은 대화를 나누고 있었습니다. 윌슨의 손과 커프스 단추, 잉크 묻은 손가락을 흘긋 본 것만으로 홈즈는 그가 육체노동을 했고 중국에 다녀왔으며 몇 주째 쉬지 않고 글쓰기를 했다는 사실을 척척 추리해 냈습니다. 이 막힘없는 추리에 입이 떡 벌어진 윌슨은 주머니에서 구겨진 신문 광고를 꺼냈습니다. "제 평생 겪은 일 중 가장 기묘한 일입니다, 홈즈 씨." 그는 기이한 사연을 털어놓기 시작했습니다.'
+          },
+          {
+            chapter: 'Chapter 2 · Four Pounds a Week for Copying an Encyclopedia',
+            en: 'Two months earlier, Wilson’s hardworking young assistant, Vincent Spaulding—who had strangely agreed to work for half pay—pointed out an extraordinary job listing. A mysterious group called the Red-Headed League was offering four pounds a week for a purely nominal task, open exclusively to men with bright red hair. Beating out hundreds of applicants, Wilson was hired on the spot to sit in a bare office from ten to two every day and copy out the Encyclopedia Britannica by hand. There was only one strict rule: he could never leave the office during those four hours, or he would forfeit the job for good.',
+            ko: '두 달 전, 특이하게도 절반의 급여만 받고 일하겠다고 자청한 성실한 젊은 점원 빈센트 스폴딩이 기막힌 구인 광고를 보여주었습니다. ‘붉은 머리 연맹’이라는 수수께끼의 단체가 선명한 붉은 머리를 가진 남성에게만 단순한 일자리로 주당 4파운드라는 거액을 준다는 것이었습니다. 수백 명의 지원자를 제치고 즉석에서 채용된 윌슨은 매일 오전 10시부터 오후 2시까지 텅 빈 사무실에 앉아 대영백과사전을 손으로 베껴 썼습니다. 딱 하나의 엄격한 규칙이 있었는데, 그 네 시간 동안 절대 사무실을 비워서는 안 되며 어길 시 일자리를 영구 박탈당한다는 것이었습니다.'
+          },
+          {
+            chapter: 'Chapter 3 · Vanished Without a Trace',
+            en: 'For eight peaceful weeks, Wilson showed up like clockwork, dipped his pen, and collected shiny gold sovereigns every Saturday without a hitch. Then, out of the blue that very morning, he arrived to find the office door locked tight with a small cardboard notice tacked to the wood: "The Red-Headed League is dissolved." The landlord had never even heard of the League or its manager, and the forwarding address turned out to be a factory selling artificial kneecaps. Feeling thoroughly played for a fool, Wilson came straight to Holmes to figure out what on earth had been going on.',
+            ko: '평화로운 8주 동안 윌슨은 시계처럼 정확히 출근해 펜을 적셨고 매주 토요일 아무 탈 없이 번쩍이는 금화를 받아 갔습니다. 그러다 바로 그날 아침 느닷없이 사무실 문이 굳게 잠겨 있었고, 문에는 "붉은 머리 연맹은 해산됨"이라는 작은 종이 쪽지가 붙어 있었습니다. 건물주는 연맹이나 담당자 이름조차 들어본 적이 없었고, 남겨둔 주소는 엉뚱하게도 인공 무릎 보호대 공장이었습니다. 완전히 농락당했다는 기분이 든 윌슨은 대체 무슨 일이 벌어진 건지 알아내기 위해 곧장 홈즈를 찾아왔습니다.'
+          },
+          {
+            chapter: 'Chapter 4 · Knocking on the Cobblestone Street',
+            en: 'Holmes listened with his eyes half-closed, asking only a few sharp questions about the assistant who had worked for half wages and loved developing photographs in the cellar. That afternoon, Holmes and Watson strolled past Wilson’s pawnshop, where Holmes tapped his walking stick briskly against the pavement outside the front door. Next, he knocked on the shop door to ask for directions, taking just two seconds to examine the knees of Spaulding’s trousers before walking calmly away. "We are dealing with a bold midnight heist," Holmes told Watson quietly. "That clever assistant was not developing photos down in the cellar—he was digging a tunnel."',
+            ko: '눈을 반쯤 감은 채 경청하던 홈즈는 반값 월급을 받고 지하실에서 사진 현상하기를 즐긴다는 점원에 대해 날카로운 질문 몇 가지만 던졌습니다. 그날 오후, 홈즈와 왓슨은 윌슨의 전당포 앞을 산책했고, 홈즈는 지팡이로 가게 앞 보도블록을 경쾌하게 톡톡 두드려 보았습니다. 이어 길을 묻는 척 가게 문을 두드린 그는 단 2초 만에 스폴딩의 바지 무릎 부분을 살펴본 뒤 태연하게 돌아섰습니다. "대담한 한밤중의 강도 사건이 벌어지려 하네." 홈즈가 왓슨에게 조용히 말했습니다. "그 영리한 점원은 지하실에서 사진을 현상한 게 아니라 땅굴을 파고 있었어."'
+          },
+          {
+            chapter: 'Chapter 5 · Lying in Wait Inside the Bank Vault',
+            en: 'Looking behind the pawnshop, Holmes had confirmed that the back wall backed directly onto the Coburg branch of the City and Suburban Bank, which was currently storing thirty thousand gold napoleons. The whole absurd Red-Headed League had been a brilliant smoke screen designed solely to get Mr. Wilson out of his own shop for four hours every day. Since it was Saturday night—giving thieves a full weekend head start before anyone noticed—Holmes knew they would strike tonight. Joined by a police detective and the bank director, Holmes and Watson hid silently in the pitch-black underground vault beside rows of heavy wooden crates.',
+            ko: '전당포 뒤편을 확인한 홈즈는 뒷벽이 시티 앤 서버번 은행 코버그 지점과 바로 맞닿아 있으며, 그곳에 현재 3만 개의 금화가 보관 중이라는 사실을 파악했습니다. 황당했던 붉은 머리 연맹 전체가 오직 윌슨 씨를 매일 네 시간씩 가게 밖으로 빼돌리기 위해 짜낸 기발한 연막작전이었던 것입니다. 토요일 밤에 범행을 저지르면 월요일까지 아무도 눈치채지 못해 도주할 시간을 벌 수 있기에, 홈즈는 그들이 바로 오늘 밤 움직일 것임을 확신했습니다. 경찰 형사 및 은행 지점장과 합류한 홈즈와 왓슨은 무거운 나무 상자들 옆 칠흑 같은 지하 금고 속에 숨죽여 잠복했습니다.'
+          },
+          {
+            chapter: 'Chapter 6 · Caught Red-Handed',
+            en: 'After an hour of tense silence, a faint streak of yellow lantern light sliced through a crack in the stone floor as a heavy slab slowly lifted away. Out scrambled Vincent Spaulding—in reality, the notorious master criminal John Clay—followed closely by his partner in crime. In a flash, Holmes sprang forward, shining a bright beam right into Clay’s face and snapping a firm grip around his wrist before he could reach his weapon. "It is no use, John Clay," Holmes remarked coolly while the police cuffed the stunned culprit. Back on Baker Street, Holmes smiled at Watson and noted that sometimes the most bizarre clues lead to the simplest, most logical truth.',
+            ko: '숨 막히는 정적이 한 시간쯤 흐른 뒤, 바닥 돌판이 천천히 들려 올라가며 틈새로 희미한 노란 랜턴 불빛이 새어 나왔습니다. 그곳에서 기어 나온 인물은 바로 악명 높은 천재 범죄자 존 클레이였던 빈센트 스폴딩과 그의 공범이었습니다. 번개처럼 튀어 나간 홈즈는 클레이의 얼굴에 환한 불빛을 비추고 그가 무기에 손을 대기 전에 손목을 단단히 제압했습니다. "소용없네, 존 클레이." 경찰이 어안이 벙벙한 범인에게 수갑을 채우는 동안 홈즈가 차분히 말했습니다. 베이커가로 돌아온 홈즈는 왓슨에게 미소 지으며, 때로는 가장 기괴해 보이는 단서가 가장 단순하고 논리적인 진실로 이어진다고 덧붙였습니다.'
+          }
+        ]
+      },
+      // --- [2인 대화 모드 1 - 초급] 일상 회화 (4EtXW3nnfPI 연동 · 3~4문장 묶음 3단락) ---
+      {
+        id: 'd-beg-daily-vid',
+        mode: 'dialogue',
+        level: 'beginner',
+        category: '일상회화 · 영상연동',
+        duration: '3분 10초',
+        youtubeId: '4EtXW3nnfPI',
+        videoTitle: 'Daily Life Easy Conversations for Beginners',
+        title: 'Catching Up Over Coffee After a Crazy Week',
+        subtitle: '연동 영상(일상 영어) 핵심 대화: 바빴던 한 주를 보내고 친구와 카페에서 자연스럽게 안부 나누기',
+        sentences: [
+          {
+            speaker: 'Mia & Sam · Scene 1',
+            en: 'Mia: Hey Sam, long time no see! You look like you could use a giant cup of coffee right now. Sam: Tell me about it—this week has been non-stop at work, and I barely got five hours of sleep last night. Mia: Oh no, sit down and let me grab this round. You definitely earned a break today.',
+            ko: '미아: 어 샘, 정말 오랜만이야! 지금 당장 엄청 큰 커피 한 잔이 필요해 보이는데. 샘: 내 말이 그 말이야. 이번 주 회사 일이 쉴 틈 없이 몰아쳐서 어젯밤에 겨우 5시간 잤어. 미아: 어쩌나, 얼른 앉아. 오늘은 내가 살게. 넌 확실히 좀 쉴 자격이 있어.'
+          },
+          {
+            speaker: 'Mia & Sam · Scene 2',
+            en: 'Sam: You are a lifesaver, thanks! How have things been on your end lately? Mia: Pretty good, actually—I finally started taking evening swimming lessons near my place. At first I felt totally out of shape, yet now I actually look forward to it after work.',
+            ko: '샘: 완전 생명의 은인이네, 고마워! 너는 요즘 어떻게 지내고 있어? 미아: 사실 꽤 괜찮아. 드디어 집 근처에서 저녁 수영 강습을 시작했거든. 처음엔 체력이 완전히 바닥난 기분이었는데, 이제는 퇴근 후에 은근히 기다려지더라.'
+          },
+          {
+            speaker: 'Mia & Sam · Scene 3',
+            en: 'Sam: That sounds awesome, I really need to get off the couch and start moving too. Mia: Why not come try a class with me this Saturday morning? Sam: You know what, count me in! Just promise you will not laugh if I look like a drowning duck.',
+            ko: '샘: 진짜 좋겠다, 나도 이제 소파에서 일어나서 좀 움직여야 하는데. 미아: 이번 주 토요일 아침에 나랑 같이 한 번 체험해 볼래? 샘: 좋아, 나도 끼워 줘! 대신 내가 물에 빠진 오리처럼 허우적대도 안 웃겠다고 약속해.'
+          }
+        ]
+      },
+      // --- [2인 대화 모드 2 - 중급] 영어 말하기 두려움 극복 (BBC YAsDeXcYyTg 연동 · 3~4문장 묶음 3단락) ---
+      {
+        id: 'd-int-scared-vid',
+        mode: 'dialogue',
+        level: 'intermediate',
+        category: '영어학습 · 영상연동',
+        duration: '3분 40초',
+        youtubeId: 'YAsDeXcYyTg',
+        videoTitle: 'BBC 6 Minute English: Scared to speak English?',
+        title: 'Overcoming the Fear of Speaking English Out Loud',
+        subtitle: '연동 영상(BBC 6 Minute English) 핵심 대화: 틀릴까 봐 영어 말하기가 두려울 때 현지인이 주는 현실 조언',
+        sentences: [
+          {
+            speaker: 'Chris & Mina · Scene 1',
+            en: 'Mina: Honestly, I understand almost everything when I watch English shows, yet the second I have to speak, my mind goes totally blank. Chris: That is super common—even native speakers trip over their words when they feel put on the spot. The trick is realizing that nobody is secretly grading your grammar in a casual chat. People just want to connect with you and get what you mean.',
+            ko: '미나: 솔직히 영어 방송 볼 땐 거의 다 알아듣는데, 막상 말하려고 입을 떼면 머릿속이 하얘져요. 크리스: 그거 정말 흔한 일이에요. 원어민들도 갑자기 주목받으면 말을 더듬곤 하거든요. 비결은 일상 대화에서 아무도 몰래 문법 점수를 매기지 않는다는 걸 깨닫는 거예요. 사람들은 그저 당신과 소통하고 의미를 이해하고 싶을 뿐이에요.'
+          },
+          {
+            speaker: 'Chris & Mina · Scene 2',
+            en: 'Mina: Still, I hate that awkward pause when I cannot think of the exact word I want. Chris: Next time that happens, just talk around it! If you forget the word "umbrella," say "that thing you hold when it rains"—everyone will smile and hand you the word right away. Fluency is not about never making mistakes; it is about keeping the conversation rolling without panicking.',
+            ko: '미나: 그래도 딱 맞는 단어가 안 떠올라서 어색하게 멈칫하는 순간이 너무 싫어요. 크리스: 다음에 그런 일이 생기면 그냥 풀어서 설명해 보세요! "umbrella"가 안 떠오르면 "비 올 때 쓰는 그거"라고 하면 다들 웃으면서 바로 단어를 알려줄 거예요. 유창함은 실수를 안 하는 게 아니라, 당황하지 않고 대화를 계속 굴려 나가는 능력이에요.'
+          },
+          {
+            speaker: 'Chris & Mina · Scene 3',
+            en: 'Mina: That actually takes a huge weight off my shoulders. Maybe I have been way too hard on myself. Chris: Way too hard! Start small—chat with a barista, leave voice notes for yourself, or shadow a short video for five minutes a day. Once you get used to the sound of your own voice in English, the nerves fade faster than you think.',
+            ko: '미나: 그 말 들으니 어깨에서 무거운 짐이 확 내려앉는 기분이에요. 제가 그동안 스스로를 너무 몰아붙였나 봐요. 크리스: 너무 몰아붙였죠! 작게 시작해 보세요. 바리스타와 가볍게 한마디 나누거나, 혼잣말로 음성 메모를 남기거나, 하루 5분씩 짧은 영상을 쉐도잉해 보세요. 영어로 말하는 내 목소리에 익숙해지면 긴장감은 생각보다 훨씬 빨리 사라집니다.'
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. 초고속 내장 한국어 사전 (0ms 즉시 응답 — 원어민 핵심 표현·구동사·소설 어휘 대폭 보강)
+    // =========================================================================
+    const BUILTIN_DICT = {
+      // 원어민 일상·구동사·지문 핵심 어휘
+      adenosine: { phonetic: '/əˈdenəsiːn/', pos: '명사', meaning: '아데노신 (피로 신호를 보내는 물질)', context: '깨어 있는 동안 뇌에 쌓여 졸음을 유발하는 분자', example: 'Adenosine builds up while you are awake.' },
+      decent: { phonetic: '/ˈdiːsənt/', pos: '형용사', meaning: '꽤 괜찮은, 적당한', context: '원어민이 "꽤 괜찮은 잠/식사"를 말할 때 자주 씀', example: 'I finally got a decent night of sleep.' },
+      foggy: { phonetic: '/ˈfɔːɡi/', pos: '형용사', meaning: '멍한, 안개 낀 듯 흐릿한', context: '머리가 맑지 않고 뿌연 상태', example: 'My brain feels foggy before coffee.' },
+      nudge: { phonetic: '/nʌdʒ/', pos: '동사', meaning: '슬쩍 밀다, 은근히 재촉하다', context: '부드럽게 어떤 행동을 유도하다', example: 'Tiredness nudges you to go to sleep.' },
+      exhaust: { phonetic: '/ɪɡˈzɔːst/', pos: '명사/동사', meaning: '배기가스 / 기진맥진하게 만들다', context: '엔진에서 나오는 배기가스 비유', example: 'Adenosine is like exhaust from an engine.' },
+      identical: { phonetic: '/aɪˈdentɪkəl/', pos: '형용사', meaning: '완전히 똑같은', context: '모양이나 성질이 구별 안 될 정도로 같은', example: 'Caffeine looks almost identical to adenosine.' },
+      receptor: { phonetic: '/rɪˈseptər/', pos: '명사', meaning: '수용체', context: '뇌에서 신호 물질이 결합하는 자리', example: 'Caffeine blocks adenosine receptors.' },
+      upbeat: { phonetic: '/ˈʌpbiːt/', pos: '형용사', meaning: '기분 좋은, 활기찬, 낙관적인', context: '에너지가 올라가 들뜬 기분', example: 'She sounded really upbeat this morning.' },
+      tackle: { phonetic: '/ˈtækəl/', pos: '동사', meaning: '(일·문제를) 척척 해치우다, 맞서다', context: '할 일 목록이나 과제를 본격적으로 처리하다', example: 'Ready to tackle my to-do list!' },
+      stubborn: { phonetic: '/ˈstʌbərn/', pos: '형용사', meaning: '고집 센, 쉽게 안 바뀌는', context: '뇌나 습관이 쉽게 굴복하지 않을 때', example: 'Your brain can be pretty stubborn.' },
+      baseline: { phonetic: '/ˈbeɪslaɪn/', pos: '명사/형용사', meaning: '기본 기준선, 평범한 기본 상태', context: '겨우 정상 컨디션을 유지하는 수준', example: 'I need coffee just to feel baseline normal.' },
+      pent: { phonetic: '/pent/', pos: '형용사', meaning: '억눌린, 쌓여 있던 (pent-up)', context: 'pent-up tiredness: 억눌려 있던 피로', example: 'All that pent-up stress hit at once.' },
+      destiny: { phonetic: '/ˈdestəni/', pos: '명사', meaning: '운명', context: '로맨스나 인생의 정해진 운명', example: 'Some people believe love is destiny.' },
+      picky: { phonetic: '/ˈpɪki/', pos: '형용사', meaning: '까다로운, 입맛이 까탈스러운', context: '기준이 높고 깐깐한 (원어민 최빈출)', example: 'Your nose is a picky matchmaker.' },
+      matchmaker: { phonetic: '/ˈmætʃmeɪkər/', pos: '명사', meaning: '중매쟁이, 짝을 맺어주는 존재', context: '어울리는 상대를 골라주는 역할', example: 'She loves playing matchmaker for friends.' },
+      rehearsed: { phonetic: '/rɪˈhɜːrst/', pos: '형용사', meaning: '미리 연습한, 꾸며낸 듯한', context: '자연스럽지 않고 외워서 하는 멘트', example: 'Skip the rehearsed pickup lines.' },
+      'deal-breaker': { phonetic: '/ˈdiːlbreɪkər/', pos: '명사', meaning: '결정적 결격 사유, 관계를 깨는 요소', context: '이것만은 절대 못 참는 결정적 기준', example: 'A bad first kiss can be a deal-breaker.' },
+      adrenaline: { phonetic: '/əˈdrenəlɪn/', pos: '명사', meaning: '아드레날린', context: '긴장하거나 설렐 때 분비되는 호르몬', example: 'Adrenaline makes your palms sweaty.' },
+      intrigued: { phonetic: '/ɪnˈtriːɡd/', pos: '형용사', meaning: '호기심이 동한, 흥미를 느낀', context: '상대에게 은근히 관심이 끌리는 상태', example: 'Keep the other person slightly intrigued.' },
+      rut: { phonetic: '/rʌt/', pos: '명사', meaning: '매너리즘, 지루한 일상 틀', context: 'stuck in a rut: 틀에 박힌 일상에 갇히다', example: 'I felt stuck in a daily rut.' },
+      blur: { phonetic: '/blɜːr/', pos: '동사/명사', meaning: '흐릿하게 섞이다, 구분이 안 가다', context: '매일 똑같아서 날짜 감각이 뭉개지다', example: 'The days started blurring together.' },
+      sustainable: { phonetic: '/səˈsteɪnəbəl/', pos: '형용사', meaning: '지속 가능한, 꾸준히 할 수 있는', context: '무리하지 않고 오래 이어갈 수 있는 습관', example: 'Small, sustainable tweaks work best.' },
+      tweak: { phonetic: '/twiːk/', pos: '명사/동사', meaning: '살짝 손봄, 작은 변화', context: '일상을 크게 바꾸지 않고 미세하게 조정함', example: 'A tiny tweak to your routine helps.' },
+      bizarre: { phonetic: '/bɪˈzɑːr/', pos: '형용사', meaning: '기괴한, 아주 이상한', context: '꿈이나 사건이 터무니없이 기이할 때', example: 'I had the most bizarre dream.' },
+      cryptic: { phonetic: '/ˈkrɪptɪk/', pos: '형용사', meaning: '수수께끼 같은, 암호 같은', context: '뜻을 알기 어렵고 모호한', example: 'He left a cryptic note on the desk.' },
+      ruthless: { phonetic: '/ˈruːθləs/', pos: '형용사', meaning: '냉철한, 가차 없는', context: '불필요한 기억을 과감히 버리는 비유', example: 'Your brain is a ruthless librarian.' },
+      buffer: { phonetic: '/ˈbʌfər/', pos: '명사', meaning: '완충 장치, 충격을 덜어주는 것', context: '감정적 충격을 부드럽게 완화해 주는 역할', example: 'Sleep acts as an emotional buffer.' },
+      unbearable: { phonetic: '/ʌnˈberəbəl/', pos: '형용사', meaning: '견딜 수 없는, 참기 힘든', context: '고통이나 스트레스가 극심한 상태', example: 'What felt unbearable at night fades by morning.' },
+      subconscious: { phonetic: '/ˌsʌbˈkɑːnʃəs/', pos: '명사/형용사', meaning: '무의식, 잠재의식', context: '의식 아래에서 작동하는 마음의 영역', example: 'Your subconscious solves problems overnight.' },
+      // 명작 소설 핵심 어휘
+      flop: { phonetic: '/flɑːp/', pos: '동사', meaning: '털썩 주저앉다, 쓰러지듯 눕다', context: '힘이 빠져 소파에 풀썩 앉을 때', example: 'Della flopped down on the worn couch.' },
+      shabby: { phonetic: '/ˈʃæbi/', pos: '형용사', meaning: '낡고 허름한, 초라한', context: '오래되어 닳았지만 정겨운 방·옷 묘사', example: 'Her hug made the shabby room glow.' },
+      cascading: { phonetic: '/kæˈskeɪdɪŋ/', pos: '형용사', meaning: '폭포수처럼 흘러내리는', context: '긴 머리카락이 우아하게 쏟아져 내리는 모습', example: 'She had gorgeous cascading hair.' },
+      brisk: { phonetic: '/brɪsk/', pos: '형용사', meaning: '재빠른, 싹싹하고 사무적인', context: '군더더기 없이 빠르게 행동하는 태도', example: 'A brisk shopkeeper weighed her hair.' },
+      platinum: { phonetic: '/ˈplætɪnəm/', pos: '명사', meaning: '백금', context: '고급스럽고 단단한 은빛 귀금속', example: 'She bought a sleek platinum watch chain.' },
+      mischievous: { phonetic: '/ˈmɪstʃɪvəs/', pos: '형용사', meaning: '장난꾸러기 같은, 개구쟁이의', context: '짧은 머리가 소년처럼 장난스러워 보일 때', example: 'He gave a mischievous grin.' },
+      tortoiseshell: { phonetic: '/ˈtɔːrtəsʃel/', pos: '명사/형용사', meaning: '거북등 무늬의, 대모갑', context: '고급스러운 갈색 얼룩무늬 빗·안경테', example: 'Gorgeous tortoiseshell hair combs.' },
+      mutter: { phonetic: '/ˈmʌtər/', pos: '동사', meaning: '중얼거리다', context: '작은 목소리로 혼잣말하다', example: 'The rabbit muttered to himself.' },
+      waistcoat: { phonetic: '/ˈweɪstkoʊt/', pos: '명사', meaning: '(영국식) 조끼', context: '정장 안에 입는 단추 달린 조끼', example: 'He pulled a watch from his waistcoat.' },
+      sensible: { phonetic: '/ˈsensəbəl/', pos: '형용사', meaning: '분별 있는, 현명한', context: '침착하고 이성적으로 판단하는', example: 'Alice was a sensible girl.' },
+      perched: { phonetic: '/pɜːrtʃt/', pos: '형용사/동사', meaning: '(새·고양이가) 높은 곳에 앉아 있는', context: '나뭇가지 위에 사뿐히 올라앉은 모습', example: 'The Cat sat perched on a branch.' },
+      pawnbroker: { phonetic: '/ˈpɔːnbroʊkər/', pos: '명사', meaning: '전당포 주인', context: '물건을 맡기고 돈을 빌려주는 가게 주인', example: 'Wilson was a red-haired pawnbroker.' },
+      deduce: { phonetic: '/dɪˈduːs/', pos: '동사', meaning: '추리하다, 연역하다', context: '작은 단서로 숨은 사실을 정확히 맞히다', example: 'Holmes deduced his job in seconds.' },
+      nominal: { phonetic: '/ˈnɑːmɪnəl/', pos: '형용사', meaning: '명목상의, 아주 간단한', context: '형식만 갖춘 손쉬운 일', example: 'High pay for a purely nominal task.' },
+      forfeit: { phonetic: '/ˈfɔːrfɪt/', pos: '동사', meaning: '몰수당하다, 권리를 잃다', context: '규칙을 어겨 일자리나 자격을 박탈당하다', example: 'Leave the office and forfeit the job.' },
+      dissolved: { phonetic: '/dɪˈzɑːlvd/', pos: '형용사/동사', meaning: '해산된, 사라진', context: '단체나 회사가 문을 닫고 없어지다', example: 'The Red-Headed League is dissolved.' },
+      heist: { phonetic: '/haɪst/', pos: '명사', meaning: '대담한 강도 사건, 털이', context: '치밀하게 계획된 은행·보석 털이', example: 'We are dealing with a midnight heist.' },
+      vault: { phonetic: '/vɔːlt/', pos: '명사', meaning: '지하 금고', context: '은행의 두꺼운 철문으로 된 금고실', example: 'They waited inside the dark bank vault.' },
+      culprit: { phonetic: '/ˈkʌlprɪt/', pos: '명사', meaning: '범인, 장본인', context: '사건을 저지른 당사자', example: 'The police cuffed the stunned culprit.' },
+      // 기존 핵심 어휘 유지
+      flirting: { phonetic: '/ˈflɜːrtɪŋ/', pos: '명사/동명사', meaning: '플러팅, 이성에게 추파를 던짐', context: '가볍고 장난스럽게 호감을 표현하는 행동', example: 'Flirting is an art of subtle signals.' },
+      cheeky: { phonetic: '/ˈtʃiːki/', pos: '형용사', meaning: '뻔뻔한, 짓궂은, 발칙한', context: '밉지 않게 장난스럽고 대담한 뉘앙스', example: 'He gave a cheeky grin.' },
+      playful: { phonetic: '/ˈpleɪfəl/', pos: '형용사', meaning: '장난기 있는, 유쾌한', context: '가볍고 기분 좋게 장난치는', example: 'A playful tone breaks the ice.' },
+      awkward: { phonetic: '/ˈɔːkwərd/', pos: '형용사', meaning: '어색한, 난처한', context: '분위기가 민망하거나 불편한', example: 'There was an awkward silence.' },
+      mystery: { phonetic: '/ˈmɪstəri/', pos: '명사', meaning: '신비감, 수수께끼', context: '다 보여주지 않아 생기는 매력', example: 'A bit of mystery is attractive.' },
+      lean: { phonetic: '/liːn/', pos: '동사', meaning: '몸을 기울이다, 기대다', context: '관심이 있을 때 상대 쪽으로 기울임', example: 'She leaned in to whisper.' },
+      banter: { phonetic: '/ˈbæntər/', pos: '명사/동사', meaning: '재치 있는 농담, 티키타카', context: '친밀하게 주고받는 유쾌한 말장난', example: 'Their playful banter was charming.' },
+      fluency: { phonetic: '/ˈfluːənsi/', pos: '명사', meaning: '유창함, 말의 흐름', context: '완벽한 문법보다 자연스럽게 대화를 잇는 힘', example: 'Fluency is about keeping the chat going.' },
+      lifesaver: { phonetic: '/ˈlaɪfseɪvər/', pos: '명사', meaning: '생명의 은인, 구세주', context: '커피를 사주거나 도와준 친구에게 쓰는 원어민 표현', example: 'Thanks for the coffee, you are a lifesaver!' }
+    };
+
+    // =========================================================================
+    // 3. 상태 관리 및 로컬/클라우드 저장소 (소설·지문별 개별 진행 위치 자동 기억)
+    // =========================================================================
+    const STORAGE_KEY = 'lingoclip_state_v6';
+
+    let state = {
+      theme: 'light', // 'light' | 'dark'
+      level: 'intermediate',
+      mode: 'passage', // 'passage' | 'novel' | 'dialogue'
+      activeTab: 'study',
+      currentLessonId: 'p-int-caffeine-vid',
+      currentSentenceIdx: 0,
+      lessonProgress: {}, // { [lessonId]: lastParagraphIdx } — 소설·지문마다 직전 읽은 위치 개별 기억!
+      speed: 1.0,
+      subtitleMode: 0, // 0: 한영, 1: 영어만, 2: 숨김
+      fontSize: 16,
+      dailyGoalMin: 15,
+      apiKey: '',
+      vocab: [],
+      customLessons: [],
+      topicHistory: [],
+      studyLogs: {},
+      wordCache: {}
+    };
+
+    // =========================================================================
+    // 3. 상태 관리 및 로컬/클라우드 저장소
+    // =========================================================================
+    const STORAGE_KEY = 'lingoclip_state_v5';
+
+    let state = {
+      theme: 'light', // 'light' | 'dark'
+      level: 'intermediate',
+      mode: 'passage', // 'passage' | 'dialogue'
+      activeTab: 'study',
+      currentLessonId: 'p-int-flirt',
+      currentSentenceIdx: 0,
+      speed: 1.0,
+      subtitleMode: 0, // 0: 한영, 1: 영어만, 2: 숨김
+      fontSize: 16,
+      dailyGoalMin: 15,
+      apiKey: '',
+      vocab: [], // { word, phonetic, pos, meaning, context, example, isPhrase }
+      customLessons: [],
+      topicHistory: [],
+      studyLogs: {}, // { 'YYYY-MM-DD': seconds }
+      wordCache: {} // { normalizedKey: { phonetic, pos, meaning, context, example } }
+    };
+
+    // 런타임 전용 변수
+    let isPlayingAll = false;
+    let currentDictItem = null;
+    let currentSelectedPhrase = '';
+    let currentChartPeriod = 'day';
+    let libraryFilter = 'all';
+    let isFlashcardMode = false;
+    let flashcardIdx = 0;
+    let deferredPrompt = null;
+    let studyTimerInterval = null;
+    let activeLookupController = null; // 이전 요청 즉시 취소용 AbortController
+
+    // 문장별 녹음 및 발음 비교 런타임 상태
+    let activeRecIdx = null;
+    let mediaRecorder = null;
+    let recChunks = [];
+    let speechRecognition = null;
+    let latestTranscript = '';
+    const sentenceRecordings = {}; // { [idx]: { audioUrl, transcript, score, wordMatches } }
+
+    // =========================================================================
+    // 4. 초기화 및 자동 복원
+    // =========================================================================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+          if (!state.lessonProgress) state.lessonProgress = {};
+          return true;
+        }
+        // 이전 버전(v5) 사용자의 단어장, 학습시간, 테마, API 키 자동 이관
+        const prevRaw = localStorage.getItem('lingoclip_state_v5');
+        if (prevRaw) {
+          const prev = JSON.parse(prevRaw);
+          state.theme = prev.theme || state.theme;
+          state.level = prev.level || state.level;
+          state.fontSize = prev.fontSize || state.fontSize;
+          state.dailyGoalMin = prev.dailyGoalMin || state.dailyGoalMin;
+          state.apiKey = prev.apiKey || '';
+          state.vocab = Array.isArray(prev.vocab) ? prev.vocab : [];
+          state.studyLogs = prev.studyLogs || {};
+          state.wordCache = prev.wordCache || {};
+          saveState();
+          return false;
+        }
+      } catch (e) {
+        console.warn('localStorage load failed:', e);
+      }
+      return false;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('localStorage save failed:', e);
+      }
+    }
+
+    function getAllLessons() {
+      return [...state.customLessons, ...BUILTIN_LESSONS];
+    }
+
+    function getCurrentLesson() {
+      const all = getAllLessons();
+      return all.find(l => l.id === state.currentLessonId) || all[0];
+    }
+
+    function getTodayKey() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const hadSaved = loadState();
+      applyTheme(state.theme);
+      applyFontSize(state.fontSize);
+
+      document.getElementById('levelSelect').value = state.level;
+      document.getElementById('speedSelect').value = String(state.speed);
+      document.getElementById('dailyGoalSelect').value = String(state.dailyGoalMin);
+      document.getElementById('apiKeyInput').value = state.apiKey || '';
+
+      updateSubtitleBtnLabel();
+      updateModeButtons();
+      renderCurrentLesson();
+      renderVocab();
+      renderLibrary();
+      renderStats();
+      switchTab(state.activeTab || 'study', false);
+      // 이어 학습하기 배너 표시 (재방문 시 직전 소설/지문 위치 복원)
+      if (hadSaved && state.currentSentenceIdx > 0) {
+        const lesson = getCurrentLesson();
+        const tag = lesson.mode === 'novel' ? '📚 소설 이어 읽기' : '🔄 이어 학습하기';
+        document.getElementById('resumeBannerText').textContent =
+          `${tag}: "${lesson.title}" · ${state.currentSentenceIdx + 1}번 단락부터 바로 이어갈 수 있어요.`;
+        document.getElementById('resumeBanner').classList.remove('hidden');
+        setTimeout(() => scrollToSentence(state.currentSentenceIdx), 250);
+      }
+
+      // 드래그 텍스트 선택 감지 설정
+      setupTextSelectionListener();
+
+      // 1초 단위 학습시간 타이머 시작
+      startStudyTimer();
+
+      // 페이지 종료 시 즉시 상태 저장
+      window.addEventListener('beforeunload', () => saveState());
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) saveState();
+      });
+
+      // PWA 설치 프롬프트 감지
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        const btn = document.getElementById('pwaInstallBtn');
+        if (btn) btn.classList.remove('hidden');
+      });
+    });
+
+    // =========================================================================
+    // 5. 주간모드 / 야간모드 전환
+    // =========================================================================
+    function applyTheme(theme) {
+      const html = document.documentElement;
+      const iconSun = document.getElementById('iconSun');
+      const iconMoon = document.getElementById('iconMoon');
+      const metaTheme = document.getElementById('meta-theme-color');
+
+      if (theme === 'dark') {
+        html.classList.add('dark');
+        html.classList.remove('light');
+        iconSun.classList.remove('hidden');
+        iconMoon.classList.add('hidden');
+        if (metaTheme) metaTheme.setAttribute('content', '#0f172a');
+      } else {
+        html.classList.remove('dark');
+        html.classList.add('light');
+        iconSun.classList.add('hidden');
+        iconMoon.classList.remove('hidden');
+        if (metaTheme) metaTheme.setAttribute('content', '#4f46e5');
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(state.theme);
+      saveState();
+      showToast(state.theme === 'dark' ? '🌙 야간 모드로 전환되었습니다' : '☀️ 주간 모드로 전환되었습니다');
+    }
+
+    // =========================================================================
+    // 6. 탭, 모드, 레벨, 글자 크기 제어
+    // =========================================================================
+    function switchTab(tabName, shouldSave = true) {
+      state.activeTab = tabName;
+      ['study', 'library', 'vocab', 'stats'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          view.classList.remove('hidden');
+          btn.className = 'tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer bg-indigo-600 text-white shadow-sm';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+        }
+      });
+      if (tabName === 'stats') renderStats();
+      if (tabName === 'vocab') renderVocab();
+      if (tabName === 'library') renderLibrary();
+      if (shouldSave) saveState();
+    }
+
+    function updateModeButtons() {
+      const pBtn = document.getElementById('modeBtn-passage');
+      const nBtn = document.getElementById('modeBtn-novel');
+      const dBtn = document.getElementById('modeBtn-dialogue');
+      const activeCls = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs';
+      const inactiveCls = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+      pBtn.className = state.mode === 'passage' ? activeCls : inactiveCls;
+      if (nBtn) nBtn.className = state.mode === 'novel' ? activeCls : inactiveCls;
+      dBtn.className = state.mode === 'dialogue' ? activeCls : inactiveCls;
+    }
+
+    function switchMode(newMode) {
+      if (state.mode === newMode) return;
+      stopPlayback();
+      state.mode = newMode;
+      updateModeButtons();
+      const matching = getAllLessons().filter(l => l.mode === newMode && l.level === state.level);
+      const fallback = getAllLessons().filter(l => l.mode === newMode);
+      const target = matching[0] || fallback[0];
+      if (target) loadLesson(target.id);
+      saveState();
+    }
+
+    function changeLevel(newLevel) {
+      stopPlayback();
+      state.level = newLevel;
+      const matching = getAllLessons().filter(l => l.level === newLevel && l.mode === state.mode);
+      const fallback = getAllLessons().filter(l => l.level === newLevel);
+      const target = matching[0] || fallback[0];
+      if (target) loadLesson(target.id);
+      renderLibrary();
+      saveState();
+      showToast(`학습 수준이 ${levelLabel(newLevel)}로 변경되었습니다`);
+    }
+
+    function levelLabel(lv) {
+      return lv === 'beginner' ? '초급 (A1-A2)' : lv === 'advanced' ? '고급 (C1-C2)' : '중급 (B1-B2)';
+    }
+
+    function applyFontSize(size) {
+      const clamped = Math.max(12, Math.min(28, Number(size) || 16));
+      state.fontSize = clamped;
+      document.documentElement.style.setProperty('--passage-font-size', `${clamped}px`);
+      document.documentElement.style.setProperty('--passage-ko-size', `${Math.max(11, Math.round(clamped * 0.84))}px`);
+      const disp = document.getElementById('fontSizeDisplay');
+      if (disp) disp.textContent = `${clamped}px`;
+    }
+
+    function adjustFontSize(delta) {
+      applyFontSize(state.fontSize + delta);
+      saveState();
+    }
+
+    function resetFontSize() {
+      applyFontSize(16);
+      saveState();
+      showToast('글자 크기가 기본(16px)으로 초기화되었습니다');
+    }
+
+    function changeSpeed(val) {
+      state.speed = parseFloat(val) || 1.0;
+      saveState();
+    }
+
+    function cycleSubtitleMode() {
+      state.subtitleMode = (state.subtitleMode + 1) % 3;
+      updateSubtitleBtnLabel();
+      renderCurrentLesson();
+      saveState();
+    }
+
+    function updateSubtitleBtnLabel() {
+      const labels = ['한영 자막', '영어만', '자막 숨김'];
+      document.getElementById('subtitleModeBtn').textContent = labels[state.subtitleMode] || '한영 자막';
+    }
+
+    // =========================================================================
+    // 7. 지문/대화 렌더링 및 문장별 녹음·발음 비교 UI
+    // =========================================================================
+    function loadLesson(lessonId, pushHistory = true) {
+      stopPlayback();
+      if (pushHistory && state.currentLessonId && state.currentLessonId !== lessonId) {
+        state.topicHistory.push(state.currentLessonId);
+        if (state.topicHistory.length > 30) state.topicHistory.shift();
+      }
+      state.currentLessonId = lessonId;
+
+      const lesson = getCurrentLesson();
+      // 이 지문/소설에서 마지막으로 읽던 단락 위치를 자동 복원!
+      const savedIdx = state.lessonProgress?.[lessonId] || 0;
+      state.currentSentenceIdx = Math.min(Math.max(0, savedIdx), Math.max(0, (lesson?.sentences?.length || 1) - 1));
+
+      state.mode = lesson.mode;
+      state.level = lesson.level;
+      document.getElementById('levelSelect').value = state.level;
+      updateModeButtons();
+
+      // 영상 패널 초기화 및 버튼 표시 제어 (소설 등 영상이 없는 경우 안내 표시)
+      document.getElementById('videoContainer').classList.add('hidden');
+      document.getElementById('youtubeIframe').src = '';
+      const vidBtn = document.getElementById('videoToggleBtn');
+      if (vidBtn) {
+        vidBtn.textContent = lesson.youtubeId ? '▶ 연동 영상 보기' : '🔎 유튜브 검색';
+      }
+
+      // 이전 녹음 임시 데이터 초기화
+      Object.keys(sentenceRecordings).forEach(k => delete sentenceRecordings[k]);
+
+      renderCurrentLesson();
+      saveState();
+
+      if (state.currentSentenceIdx > 0) {
+        showToast(`🔖 직전에 읽던 ${state.currentSentenceIdx + 1}번 단락으로 이동했습니다.`);
+        setTimeout(() => scrollToSentence(state.currentSentenceIdx), 180);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function updateLessonProgress(idx) {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+      state.currentSentenceIdx = idx;
+      if (!state.lessonProgress) state.lessonProgress = {};
+      state.lessonProgress[lesson.id] = idx;
+      saveState();
+    }
+
+    function renderCurrentLesson() {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+
+      document.getElementById('lessonCategoryBadge').textContent = lesson.category;
+      document.getElementById('lessonLevelBadge').textContent = levelLabel(lesson.level);
+      document.getElementById('lessonDurationBadge').textContent = `⏱️ 약 ${lesson.duration || '4분'}`;
+      document.getElementById('lessonTitle').textContent = lesson.title;
+      document.getElementById('lessonSubtitle').textContent = lesson.subtitle;
+
+      const total = lesson.sentences.length;
+      const curIdx = Math.min(state.currentSentenceIdx, total - 1);
+      state.currentSentenceIdx = Math.max(0, curIdx);
+      if (!state.lessonProgress) state.lessonProgress = {};
+      state.lessonProgress[lesson.id] = state.currentSentenceIdx;
+
+      document.getElementById('progressIndicator').textContent = `${state.currentSentenceIdx + 1} / ${total} 단락`;
+      const pct = Math.round(((state.currentSentenceIdx + 1) / total) * 100);
+      const pBar = document.getElementById('lessonProgressBar');
+      const pPct = document.getElementById('lessonProgressPct');
+      if (pBar) pBar.style.width = `${pct}%`;
+      if (pPct) pPct.textContent = `${pct}%`;
+
+      const vidBtn = document.getElementById('videoToggleBtn');
+      if (vidBtn) {
+        vidBtn.textContent = lesson.youtubeId ? '▶ 연동 영상 보기' : '🔎 유튜브 검색';
+      }
+
+      const savedWordsSet = new Set(state.vocab.map(v => v.word.toLowerCase()));
+      const container = document.getElementById('scriptContainer');
+      container.innerHTML = '';
+
+      lesson.sentences.forEach((item, idx) => {
+        const isActive = idx === state.currentSentenceIdx;
+        const isRecordingThis = activeRecIdx === idx;
+        const recData = sentenceRecordings[idx];
+
+        const row = document.createElement('div');
+        row.id = `sentence-row-${idx}`;
+        row.className = `p-4 sm:p-5 transition-colors ${isActive ? 'bg-indigo-50/70 dark:bg-indigo-950/35 border-l-4 border-l-indigo-500' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'}`;
+
+        // 상단 행: 단락 번호/챕터/화자 + 듣기/녹음 버튼
+        const topBar = document.createElement('div');
+        topBar.className = 'flex flex-wrap items-center justify-between gap-2 mb-2.5';
+
+        const leftMeta = document.createElement('div');
+        leftMeta.className = 'flex flex-wrap items-center gap-1.5';
+        const headerTag = item.chapter || item.speaker || '';
+        leftMeta.innerHTML = `
+          <span onclick="updateLessonProgress(${idx}); renderCurrentLesson();" title="여기를 현재 읽는 위치로 북마크"
+            class="text-[11px] font-bold px-2 py-0.5 rounded-md cursor-pointer ${isActive ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}">단락 #${idx + 1}</span>
+          ${headerTag ? `<span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">${escapeHtml(headerTag)}</span>` : ''}
+        `;
+
+        const rightBtns = document.createElement('div');
+        rightBtns.className = 'flex items-center gap-1.5';
+        rightBtns.innerHTML = `
+          <button onclick="playSingleSentence(${idx})" title="이 단락 전체 듣기"
+            class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
+            🔊 듣기
+          </button>
+          <button onclick="toggleRecordSentence(${idx})" title="내 발음 녹음하고 원어민과 비교"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1 ${isRecordingThis ? 'bg-rose-600 text-white rec-pulse' : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50 hover:bg-rose-100 dark:hover:bg-rose-900/50'}">
+            ${isRecordingThis ? '⏹️ 중지' : '🎙️ 녹음'}
+          </button>
+        `;
+
+        topBar.appendChild(leftMeta);
+        topBar.appendChild(rightBtns);
+        row.appendChild(topBar);
+
+        // 영어 문장 (토큰화하여 단어 클릭 + 드래그 선택 모두 지원)
+        const enDiv = document.createElement('div');
+        enDiv.className = `passage-en-text font-medium text-slate-900 dark:text-slate-100 ${state.subtitleMode === 2 ? 'blur-sm select-none hover:blur-none transition-all' : ''}`;
+        enDiv.dataset.sentenceIdx = String(idx);
+        enDiv.innerHTML = tokenizeEnglishSentence(item.en, idx, savedWordsSet);
+        row.appendChild(enDiv);
+
+        // 한국어 해석
+        if (state.subtitleMode === 0) {
+          const koDiv = document.createElement('p');
+          koDiv.className = 'passage-ko-text text-slate-500 dark:text-slate-400 mt-1.5';
+          koDiv.textContent = item.ko;
+          row.appendChild(koDiv);
+        }
+
+        // 녹음 완료 시 원어민 발음 비교 패널
+        if (recData) {
+          const compBox = document.createElement('div');
+          compBox.className = 'mt-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/70 space-y-2';
+
+          let matchHtml = '';
+          if (recData.wordMatches && recData.wordMatches.length > 0) {
+            const scoreColor = recData.score >= 80 ? 'text-emerald-600 dark:text-emerald-400' : recData.score >= 50 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400';
+            matchHtml = `
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-600 dark:text-slate-300">발음 일치도 분석</span>
+                <span class="font-extrabold ${scoreColor}">${recData.score}%</span>
+              </div>
+              <div class="flex flex-wrap gap-1 text-xs leading-relaxed">
+                ${recData.wordMatches.map(w => `
+                  <span onclick="speakText('${escapeJs(w.word)}', 'en-US', 0.85)"
+                    class="px-1.5 py-0.5 rounded-md font-semibold cursor-pointer ${w.matched ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 underline decoration-dotted'}"
+                    title="${w.matched ? '잘 발음했어요!' : '터치해서 원어민 발음 듣기'}">${escapeHtml(w.word)}</span>
+                `).join('')}
+              </div>
+            `;
+          } else {
+            matchHtml = `<p class="text-[11px] text-slate-500 dark:text-slate-400">녹음이 저장되었습니다. 아래 버튼으로 원어민 발음과 귀로 비교해 보세요.</p>`;
+          }
+
+          compBox.innerHTML = `
+            ${matchHtml}
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <button onclick="playSingleSentence(${idx})" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer">🔊 원어민</button>
+              <button onclick="playMyRecording(${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer">▶️ 내 발음</button>
+              <button onclick="compareNativeAndMine(${idx})" class="px-2.5 py-1 rounded-lg bg-violet-600 text-white text-xs font-bold cursor-pointer">🔁 번갈아 비교</button>
+            </div>
+          `;
+          row.appendChild(compBox);
+        }
+
+        container.appendChild(row);
+      });
+    }
+
+    function tokenizeEnglishSentence(sentence, sentenceIdx, savedWordsSet) {
+      // 영어 단어(하이픈/아포스트로피 포함)와 구두점/공백을 분리
+      const tokens = sentence.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*|[^A-Za-z]+/g) || [sentence];
+      return tokens.map(tok => {
+        if (/^[A-Za-z]/.test(tok)) {
+          const clean = tok.replace(/[’]/g, "'");
+          const isSaved = savedWordsSet.has(clean.toLowerCase());
+          return `<span class="word-token ${isSaved ? 'saved-word' : ''}" onclick="handleWordTap(event, '${escapeJs(clean)}', ${sentenceIdx})">${escapeHtml(tok)}</span>`;
+        }
+        return escapeHtml(tok);
+      }).join('');
+    }
+
+    function scrollToSentence(idx) {
+      const el = document.getElementById(`sentence-row-${idx}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // =========================================================================
+    // 8. 초고속 단어 탭 사전 + 드래그 구간/문장 뜻 보기 (1분 딜레이 완벽 제거!)
+    // =========================================================================
+    function handleWordTap(event, word, sentenceIdx) {
+      // 사용자가 드래그해서 여러 단어를 선택 중이면 단일 단어 탭을 무시
+      const selText = (window.getSelection()?.toString() || '').trim();
+      if (selText && selText.includes(' ') && selText.length > word.length + 1) {
+        return;
+      }
+
+      event.stopPropagation();
+      hideSelectionBar(false);
+
+      updateLessonProgress(sentenceIdx);
+
+      const lesson = getCurrentLesson();
+      const contextSentence = lesson?.sentences?.[sentenceIdx]?.en || '';
+      lookupWordFast(word, contextSentence);
+    }
+
+    // 어간 정규화 (복수형, 과거형, 진행형 등 내장 사전 0ms 즉시 매칭률 극대화)
+    function findInBuiltinDict(rawWord) {
+      const w = rawWord.toLowerCase().replace(/^['"]+|['"]+$/g, '').replace(/'s$/, '');
+      if (BUILTIN_DICT[w]) return { key: w, data: BUILTIN_DICT[w] };
+
+      const candidates = [];
+      if (w.endsWith('ies')) candidates.push(w.slice(0, -3) + 'y');
+      if (w.endsWith('es')) candidates.push(w.slice(0, -2), w.slice(0, -1));
+      if (w.endsWith('s')) candidates.push(w.slice(0, -1));
+      if (w.endsWith('ied')) candidates.push(w.slice(0, -3) + 'y');
+      if (w.endsWith('ed')) candidates.push(w.slice(0, -2), w.slice(0, -1));
+      if (w.endsWith('ing')) {
+        candidates.push(w.slice(0, -3), w.slice(0, -3) + 'e');
+        if (w.length > 5 && w[w.length - 4] === w[w.length - 5]) {
+          candidates.push(w.slice(0, -4));
+        }
+      }
+      if (w.endsWith('ly')) candidates.push(w.slice(0, -2));
+
+      for (const c of candidates) {
+        if (BUILTIN_DICT[c]) return { key: c, data: BUILTIN_DICT[c] };
+      }
+      return null;
+    }
+
+    // 타임아웃 보장 fetch (절대 1분씩 행 걸리지 않음!)
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 4500, externalSignal = null) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+      if (externalSignal) {
+        if (externalSignal.aborted) {
+          clearTimeout(timer);
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+      }
+
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        return res;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function lookupWordFast(word, contextSentence) {
+      // 이전 진행 중인 사전 요청이 있으면 즉시 취소
+      if (activeLookupController) activeLookupController.abort();
+      activeLookupController = new AbortController();
+      const signal = activeLookupController.signal;
+
+      const cleanKey = word.toLowerCase().trim();
+
+      // 1) 바텀시트를 0ms로 즉시 오픈
+      openDictSheetUI({
+        isPhrase: false,
+        word,
+        phonetic: '',
+        pos: '',
+        meaning: '',
+        context: '',
+        example: '',
+        source: '',
+        loading: true,
+        loadingText: '뜻과 발음기호를 불러오는 중...'
+      });
+
+      // 2) 내장 사전 0ms 즉시 검색
+      const builtin = findInBuiltinDict(word);
+      if (builtin) {
+        openDictSheetUI({
+          isPhrase: false,
+          word,
+          phonetic: builtin.data.phonetic,
+          pos: builtin.data.pos,
+          meaning: builtin.data.meaning,
+          context: builtin.data.context,
+          example: builtin.data.example,
+          source: '⚡ 즉시 사전',
+          loading: false
+        });
+        return;
+      }
+
+      // 3) 로컬 캐시 0ms 즉시 검색
+      if (state.wordCache[cleanKey]) {
+        const c = state.wordCache[cleanKey];
+        openDictSheetUI({
+          isPhrase: false,
+          word,
+          phonetic: c.phonetic || '',
+          pos: c.pos || '',
+          meaning: c.meaning || '',
+          context: c.context || '',
+          example: c.example || '',
+          source: '⚡ 캐시 사전',
+          loading: false
+        });
+        return;
+      }
+
+      // 4) 초고속 병렬 조회: 무료 발음기호 사전(2.5초) + 무료 한국어 번역(3초) + Gemini AI(5초, 키/환경 가능 시)
+      let partialResult = {
+        phonetic: '',
+        pos: '',
+        meaning: '',
+        context: '',
+        example: ''
+      };
+
+      const freeDictPromise = fetchWithTimeout(
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanKey)}`,
+        {}, 2500, signal
+      ).then(async res => {
+        if (!res.ok) return null;
+        const arr = await res.json();
+        const entry = arr?.[0];
+        if (!entry) return null;
+        const phonetic = entry.phonetic || entry.phonetics?.find(p => p.text)?.text || '';
+        const firstMeaning = entry.meanings?.[0];
+        const pos = firstMeaning?.partOfSpeech || '';
+        const enDef = firstMeaning?.definitions?.[0]?.definition || '';
+        const example = firstMeaning?.definitions?.[0]?.example || '';
+        return { phonetic, pos, enDef, example };
+      }).catch(() => null);
+
+      const koTranslatePromise = fetchWithTimeout(
+        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|ko`,
+        {}, 3000, signal
+      ).then(async res => {
+        if (!res.ok) return null;
+        const data = await res.json();
+        const translated = data?.responseData?.translatedText;
+        if (translated && translated.toLowerCase() !== cleanKey) return translated;
+        return null;
+      }).catch(() => null);
+
+      const geminiPromise = callGeminiWordLookup(word, contextSentence, signal);
+
+      // 무료 발음기호 & 번역이 먼저 도착하면 즉시 화면에 반영 (0.3~0.8초 내 표시!)
+      Promise.all([freeDictPromise, koTranslatePromise]).then(([fd, ko]) => {
+        if (signal.aborted) return;
+        if (fd) {
+          if (!partialResult.phonetic) partialResult.phonetic = fd.phonetic;
+          if (!partialResult.pos) partialResult.pos = translatePos(fd.pos);
+          if (!partialResult.example && fd.example) partialResult.example = fd.example;
+          if (!partialResult.context && fd.enDef) partialResult.context = fd.enDef;
+        }
+        if (ko && !partialResult.meaning) {
+          partialResult.meaning = ko;
+        }
+        if (partialResult.meaning || partialResult.phonetic) {
+          openDictSheetUI({
+            isPhrase: false,
+            word,
+            phonetic: partialResult.phonetic,
+            pos: partialResult.pos,
+            meaning: partialResult.meaning || partialResult.context || '뜻을 불러왔습니다.',
+            context: partialResult.context,
+            example: partialResult.example,
+            source: '⚡ 빠른 사전',
+            loading: false
+          });
+        }
+      });
+
+      // Gemini 결과 도착 시 정밀 한국어 뜻·문맥·발음기호로 업그레이드 (최대 5초 타임아웃)
+      const aiRes = await geminiPromise;
+      if (signal.aborted) return;
+
+      const [fdFinal, koFinal] = await Promise.all([freeDictPromise, koTranslatePromise]);
+      if (signal.aborted) return;
+
+      const finalData = {
+        phonetic: aiRes?.phonetic || fdFinal?.phonetic || '',
+        pos: aiRes?.pos || translatePos(fdFinal?.pos || ''),
+        meaning: aiRes?.meaning || koFinal || fdFinal?.enDef || '사전에서 뜻을 찾지 못했습니다. (설정에서 API 키를 입력하면 AI 사전이 작동합니다)',
+        context: aiRes?.context || fdFinal?.enDef || '',
+        example: aiRes?.example || fdFinal?.example || ''
+      };
+
+      // 캐시에 저장해 다음엔 0ms 응답
+      if (aiRes?.meaning || koFinal || fdFinal?.enDef) {
+        state.wordCache[cleanKey] = finalData;
+        saveState();
+      }
+
+      openDictSheetUI({
+        isPhrase: false,
+        word,
+        phonetic: finalData.phonetic,
+        pos: finalData.pos,
+        meaning: finalData.meaning,
+        context: finalData.context,
+        example: finalData.example,
+        source: aiRes ? '✨ AI 정밀 사전' : '⚡ 빠른 사전',
+        loading: false
+      });
+    }
+
+    function translatePos(pos) {
+      const map = { noun: '명사', verb: '동사', adjective: '형용사', adverb: '부사', preposition: '전치사', conjunction: '접속사', pronoun: '대명사', interjection: '감탄사' };
+      return map[(pos || '').toLowerCase()] || pos || '';
+    }
+
+    // 드래그 텍스트 선택 감지 (PC 마우스 드래그 + 모바일 터치 선택 모두 지원)
+    function setupTextSelectionListener() {
+      let debounceTimer = null;
+
+      const checkSelection = (isMouseUp = false) => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) {
+          hideSelectionBar(false);
+          return;
+        }
+        const text = sel.toString().trim().replace(/\s+/g, ' ');
+        if (!text || text.length < 3 || !/[A-Za-z]/.test(text)) {
+          hideSelectionBar(false);
+          return;
+        }
+
+        // 스크립트 영역 내부에서 선택된 경우에만 작동
+        const container = document.getElementById('scriptContainer');
+        if (!container || !container.contains(sel.anchorNode)) {
+          hideSelectionBar(false);
+          return;
+        }
+
+        // 2단어 이상 선택(드래그)된 경우
+        if (text.includes(' ')) {
+          currentSelectedPhrase = text;
+          showSelectionBar();
+          // 데스크톱에서 마우스 드래그를 놓자마자 바로 뜻 창을 띄워주면 더욱 편리함
+          if (isMouseUp && window.matchMedia('(pointer: fine)').matches) {
+            translateSelectedPhrase();
+          }
+        }
+      };
+
+      document.addEventListener('selectionchange', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => checkSelection(false), 220);
+      });
+
+      document.addEventListener('mouseup', () => {
+        clearTimeout(debounceTimer);
+        setTimeout(() => checkSelection(true), 40);
+      });
+    }
+
+    function showSelectionBar() {
+      const bar = document.getElementById('selectionFloatingBar');
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+    }
+
+    function hideSelectionBar(clearSel = false) {
+      const bar = document.getElementById('selectionFloatingBar');
+      bar.classList.add('hidden');
+      bar.classList.remove('flex');
+      if (clearSel) {
+        try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+      }
+    }
+
+    function speakSelectedPhrase() {
+      if (currentSelectedPhrase) speakText(currentSelectedPhrase, 'en-US', state.speed);
+    }
+
+    async function translateSelectedPhrase() {
+      const phrase = currentSelectedPhrase;
+      if (!phrase) return;
+      hideSelectionBar(false);
+
+      if (activeLookupController) activeLookupController.abort();
+      activeLookupController = new AbortController();
+      const signal = activeLookupController.signal;
+
+      const cacheKey = `phrase::${phrase.toLowerCase()}`;
+
+      openDictSheetUI({
+        isPhrase: true,
+        word: phrase,
+        phonetic: '',
+        pos: '선택한 구간/문장',
+        meaning: '',
+        context: '',
+        example: '',
+        source: '',
+        loading: true,
+        loadingText: '선택한 문장의 뜻을 분석하는 중...'
+      });
+
+      // 1) 현재 지문의 전체 문장과 일치하면 0ms 즉시 한국어 번역 반환!
+      const lesson = getCurrentLesson();
+      const normPhrase = phrase.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+      const exactSentence = lesson?.sentences?.find(s =>
+        s.en.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim() === normPhrase
+      );
+      if (exactSentence) {
+        openDictSheetUI({
+          isPhrase: true,
+          word: phrase,
+          phonetic: '',
+          pos: '선택한 문장',
+          meaning: exactSentence.ko,
+          context: '현재 학습 중인 지문의 자연스러운 한국어 해석입니다.',
+          example: '',
+          source: '⚡ 즉시 해석',
+          loading: false
+        });
+        return;
+      }
+
+      // 2) 캐시 확인 (0ms)
+      if (state.wordCache[cacheKey]) {
+        const c = state.wordCache[cacheKey];
+        openDictSheetUI({
+          isPhrase: true,
+          word: phrase,
+          phonetic: '',
+          pos: '선택한 구간',
+          meaning: c.meaning,
+          context: c.context || '',
+          example: '',
+          source: '⚡ 캐시 해석',
+          loading: false
+        });
+        return;
+      }
+
+      // 3) 병렬 빠른 번역: MyMemory(3초) + Gemini AI(5.5초)
+      const myMemoryPromise = fetchWithTimeout(
+        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(phrase)}&langpair=en|ko`,
+        {}, 3200, signal
+      ).then(async res => {
+        if (!res.ok) return null;
+        const d = await res.json();
+        return d?.responseData?.translatedText || null;
+      }).catch(() => null);
+
+      const geminiPhrasePromise = callGeminiPhraseLookup(phrase, signal);
+
+      myMemoryPromise.then(ko => {
+        if (signal.aborted || !ko) return;
+        openDictSheetUI({
+          isPhrase: true,
+          word: phrase,
+          phonetic: '',
+          pos: '선택한 구간',
+          meaning: ko,
+          context: '',
+          example: '',
+          source: '⚡ 빠른 번역',
+          loading: false
+        });
+      });
+
+      const aiRes = await geminiPhrasePromise;
+      if (signal.aborted) return;
+
+      const fallbackKo = await myMemoryPromise;
+      if (signal.aborted) return;
+
+      const finalMeaning = aiRes?.meaning || fallbackKo || '번역을 불러오지 못했습니다. 다시 시도해 주세요.';
+      const finalContext = aiRes?.context || '';
+
+      if (aiRes?.meaning || fallbackKo) {
+        state.wordCache[cacheKey] = { meaning: finalMeaning, context: finalContext };
+        saveState();
+      }
+
+      openDictSheetUI({
+        isPhrase: true,
+        word: phrase,
+        phonetic: '',
+        pos: '선택한 구간',
+        meaning: finalMeaning,
+        context: finalContext,
+        example: '',
+        source: aiRes ? '✨ AI 문맥 해석' : '⚡ 빠른 번역',
+        loading: false
+      });
+    }
+
+    function openDictSheetUI(opts) {
+      currentDictItem = {
+        word: opts.word,
+        phonetic: opts.phonetic || '',
+        pos: opts.pos || '',
+        meaning: opts.meaning || '',
+        context: opts.context || '',
+        example: opts.example || '',
+        isPhrase: !!opts.isPhrase
+      };
+
+      document.getElementById('dictModeBadge').textContent = opts.isPhrase ? '✨ 드래그 구간 해석' : '📖 원터치 단어 사전';
+      document.getElementById('dictWord').textContent = opts.word;
+      document.getElementById('dictPhonetic').textContent = opts.phonetic || '';
+      document.getElementById('dictPos').textContent = opts.pos || '';
+      document.getElementById('dictSourceBadge').textContent = opts.source || '';
+
+      const loadingEl = document.getElementById('dictLoading');
+      const contentEl = document.getElementById('dictContent');
+
+      if (opts.loading) {
+        document.getElementById('dictLoadingText').textContent = opts.loadingText || '불러오는 중...';
+        loadingEl.classList.remove('hidden');
+        contentEl.classList.add('hidden');
+      } else {
+        loadingEl.classList.add('hidden');
+        contentEl.classList.remove('hidden');
+        document.getElementById('dictMeaning').textContent = opts.meaning || '';
+
+        const ctxBox = document.getElementById('dictContextBox');
+        if (opts.context) {
+          document.getElementById('dictContext').textContent = opts.context;
+          ctxBox.classList.remove('hidden');
+        } else {
+          ctxBox.classList.add('hidden');
+        }
+
+        const exBox = document.getElementById('dictExampleBox');
+        if (opts.example) {
+          document.getElementById('dictExample').textContent = opts.example;
+          exBox.classList.remove('hidden');
+        } else {
+          exBox.classList.add('hidden');
+        }
+      }
+
+      const alreadySaved = state.vocab.some(v => v.word.toLowerCase() === opts.word.toLowerCase());
+      const saveBtn = document.getElementById('saveVocabBtn');
+      saveBtn.textContent = alreadySaved ? '✅ 이미 단어장에 저장됨' : '⭐ 내 단어장에 저장';
+
+      const backdrop = document.getElementById('dictBackdrop');
+      const sheet = document.getElementById('dictSheet');
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        sheet.classList.remove('translate-y-full');
+      });
+    }
+
+    function closeDictSheet() {
+      if (activeLookupController) activeLookupController.abort();
+      const backdrop = document.getElementById('dictBackdrop');
+      const sheet = document.getElementById('dictSheet');
+      backdrop.classList.add('opacity-0');
+      sheet.classList.add('translate-y-full');
+      setTimeout(() => backdrop.classList.add('hidden'), 220);
+    }
+
+    function speakDictText(lang = 'en-US', rate = 0.95) {
+      if (!currentDictItem?.word) return;
+      speakText(currentDictItem.word, lang, rate);
+    }
+
+    function saveCurrentDictToVocab() {
+      if (!currentDictItem?.word) return;
+      const exists = state.vocab.some(v => v.word.toLowerCase() === currentDictItem.word.toLowerCase());
+      if (exists) {
+        showToast('이미 단어장에 저장되어 있어요!');
+        return;
+      }
+      state.vocab.unshift({ ...currentDictItem, savedAt: Date.now() });
+      saveState();
+      renderVocab();
+      renderCurrentLesson();
+      document.getElementById('saveVocabBtn').textContent = '✅ 단어장에 저장 완료!';
+      showToast(`"${currentDictItem.word}" 저장 완료!`);
+    }
+
+    // =========================================================================
+    // 9. Gemini API 호출 (엄격한 타임아웃 적용 - 지연/행 원천 차단)
+    // =========================================================================
+    function getEffectiveApiKey() {
+      return (state.apiKey || '').trim();
+    }
+
+    async function callGeminiJSON(promptText, schema, timeoutMs = 5500, signal = null) {
+      const apiKey = getEffectiveApiKey();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: schema
+        }
+      };
+
+      try {
+        const res = await fetchWithTimeout(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }, timeoutMs, signal);
+
+        if (!res.ok) return null;
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        return text ? JSON.parse(text) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function callGeminiWordLookup(word, contextSentence, signal) {
+      const prompt = `Explain the English word "${word}" for a Korean learner. Context sentence: "${contextSentence}". Respond in JSON with IPA phonetic, Korean part of speech, concise Korean meaning, short context explanation in Korean, and one short natural English example sentence with Korean translation.`;
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          phonetic: { type: 'STRING' },
+          pos: { type: 'STRING' },
+          meaning: { type: 'STRING' },
+          context: { type: 'STRING' },
+          example: { type: 'STRING' }
+        },
+        required: ['phonetic', 'pos', 'meaning']
+      };
+      return callGeminiJSON(prompt, schema, 5000, signal);
+    }
+
+    async function callGeminiPhraseLookup(phrase, signal) {
+      const prompt = `Translate this English phrase or sentence naturally into Korean: "${phrase}". Also give a brief 1-sentence Korean note about key expressions or nuance.`;
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          meaning: { type: 'STRING' },
+          context: { type: 'STRING' }
+        },
+        required: ['meaning']
+      };
+      return callGeminiJSON(prompt, schema, 5500, signal);
+    }
+
+    // =========================================================================
+    // 10. TTS 음성 재생 & 이어 듣기
+    // =========================================================================
+    function speakText(text, lang = 'en-US', rate = 1.0, onEnd = null) {
+      if (!('speechSynthesis' in window)) {
+        showToast('이 브라우저에서는 음성 합성을 지원하지 않습니다.');
+        if (onEnd) onEnd();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang;
+      utter.rate = rate;
+      if (onEnd) utter.onend = onEnd;
+      utter.onerror = () => { if (onEnd) onEnd(); };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function playSingleSentence(idx) {
+      stopPlayback();
+      const lesson = getCurrentLesson();
+      if (!lesson?.sentences?.[idx]) return;
+      updateLessonProgress(idx);
+      renderCurrentLesson();
+      speakText(lesson.sentences[idx].en, 'en-US', state.speed);
+    }
+
+    function togglePlayAll() {
+      if (isPlayingAll) {
+        stopPlayback();
+      } else {
+        startContinuousPlay(state.currentSentenceIdx);
+      }
+    }
+
+    function startContinuousPlay(startIdx) {
+      const lesson = getCurrentLesson();
+      if (!lesson || !lesson.sentences.length) return;
+      isPlayingAll = true;
+      updatePlayAllBtn();
+
+      const playStep = (idx) => {
+        if (!isPlayingAll) return;
+        if (idx >= lesson.sentences.length) {
+          stopPlayback();
+          showToast('🎉 전체 단락 듣기를 완료했습니다!');
+          return;
+        }
+        updateLessonProgress(idx);
+        renderCurrentLesson();
+        scrollToSentence(idx);
+
+        speakText(lesson.sentences[idx].en, 'en-US', state.speed, () => {
+          if (isPlayingAll) {
+            setTimeout(() => playStep(idx + 1), 450);
+          }
+        });
+      };
+
+      playStep(startIdx);
+    }
+
+    function stopPlayback() {
+      isPlayingAll = false;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      updatePlayAllBtn();
+    }
+
+    function updatePlayAllBtn() {
+      const icon = document.getElementById('playAllIcon');
+      const label = document.getElementById('playAllLabel');
+      if (isPlayingAll) {
+        icon.textContent = '⏸';
+        label.textContent = '일시 정지';
+      } else {
+        icon.textContent = '▶';
+        label.textContent = '현재 위치부터 이어 듣기';
+      }
+    }
+
+    function resumePlaybackFromSaved() {
+      dismissResumeBanner();
+      startContinuousPlay(state.currentSentenceIdx);
+    }
+
+    function dismissResumeBanner() {
+      document.getElementById('resumeBanner').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 11. 문장별 발음 녹음 & 원어민 발음 비교
+    // =========================================================================
+    async function toggleRecordSentence(idx) {
+      if (activeRecIdx === idx) {
+        stopRecording();
+        return;
+      }
+      if (activeRecIdx !== null) stopRecording();
+
+      stopPlayback();
+      state.currentSentenceIdx = idx;
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        latestTranscript = '';
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) recChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(recChunks, { type: 'audio/webm' });
+          const audioUrl = URL.createObjectURL(blob);
+
+          const lesson = getCurrentLesson();
+          const targetEn = lesson.sentences[idx]?.en || '';
+          const analysis = analyzePronunciation(targetEn, latestTranscript);
+
+          sentenceRecordings[idx] = {
+            audioUrl,
+            transcript: latestTranscript,
+            score: analysis.score,
+            wordMatches: analysis.wordMatches
+          };
+
+          activeRecIdx = null;
+          renderCurrentLesson();
+          showToast('🎙️ 녹음 완료! 원어민 발음과 비교해 보세요.');
+        };
+
+        // 음성 인식이 지원되면 단어 일치도도 동시에 측정
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRec) {
+          speechRecognition = new SpeechRec();
+          speechRecognition.lang = 'en-US';
+          speechRecognition.continuous = true;
+          speechRecognition.interimResults = true;
+          speechRecognition.onresult = (e) => {
+            let txt = '';
+            for (let i = 0; i < e.results.length; i++) {
+              txt += e.results[i][0].transcript + ' ';
+            }
+            latestTranscript = txt.trim();
+          };
+          speechRecognition.onerror = () => {};
+          try { speechRecognition.start(); } catch (_) {}
+        }
+
+        mediaRecorder.start();
+        activeRecIdx = idx;
+        renderCurrentLesson();
+        showToast('🎙️ 문장을 따라 읽어주세요. 다 읽으면 중지를 누르세요.');
+      } catch (err) {
+        showToast('마이크 권한이 필요합니다. 브라우저 설정에서 허용해 주세요.');
+      }
+    }
+
+    function stopRecording() {
+      if (speechRecognition) {
+        try { speechRecognition.stop(); } catch (_) {}
+        speechRecognition = null;
+      }
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      } else {
+        activeRecIdx = null;
+        renderCurrentLesson();
+      }
+    }
+
+    function analyzePronunciation(targetText, spokenText) {
+      if (!spokenText) return { score: 0, wordMatches: [] };
+      const clean = (s) => s.toLowerCase().replace(/[^a-z0-9'\s]/g, '').split(/\s+/).filter(Boolean);
+      const targetWords = clean(targetText);
+      const spokenSet = new Set(clean(spokenText));
+      if (!targetWords.length) return { score: 0, wordMatches: [] };
+
+      let matchedCount = 0;
+      const wordMatches = targetWords.map(w => {
+        const matched = spokenSet.has(w);
+        if (matched) matchedCount++;
+        return { word: w, matched };
+      });
+      const score = Math.round((matchedCount / targetWords.length) * 100);
+      return { score, wordMatches };
+    }
+
+    function playMyRecording(idx) {
+      const rec = sentenceRecordings[idx];
+      if (!rec?.audioUrl) return;
+      const audio = new Audio(rec.audioUrl);
+      audio.play().catch(() => showToast('녹음 재생에 실패했습니다.'));
+    }
+
+    function compareNativeAndMine(idx) {
+      const lesson = getCurrentLesson();
+      const rec = sentenceRecordings[idx];
+      if (!lesson?.sentences?.[idx] || !rec?.audioUrl) return;
+      showToast('🔊 원어민 발음 → 내 발음 순서로 재생합니다');
+      speakText(lesson.sentences[idx].en, 'en-US', state.speed, () => {
+        setTimeout(() => playMyRecording(idx), 400);
+      });
+    }
+
+    // =========================================================================
+    // 12. 주제 이동 버튼 (이전 주제 / 다음 유사 토픽 / 새로운 토픽) & AI 생성
+    // =========================================================================
+    function goPreviousTopic() {
+      if (!state.topicHistory.length) {
+        showToast('이전 학습 주제가 아직 없습니다.');
+        return;
+      }
+      const prevId = state.topicHistory.pop();
+      loadLesson(prevId, false);
+      showToast('⬅️ 이전 주제로 돌아왔습니다.');
+    }
+
+    async function goSimilarTopic() {
+      const cur = getCurrentLesson();
+      const all = getAllLessons();
+      const candidates = all.filter(l => l.id !== cur.id && l.category === cur.category && l.mode === cur.mode);
+      if (candidates.length > 0) {
+        const next = candidates[Math.floor(Math.random() * candidates.length)];
+        loadLesson(next.id, true);
+        showToast(`🔗 유사 토픽(${next.category})으로 이동했습니다.`);
+        return;
+      }
+      // 내장 유사 토픽이 없으면 AI로 즉석 생성
+      showToast(`✨ "${cur.category}" 관련 유사 토픽을 생성합니다...`);
+      await generateAILesson(`${cur.category} 분야의 흥미롭고 새로운 영어 토픽 (${cur.title}와 비슷한 분위기)`);
+    }
+
+    async function goNewTopic() {
+      const cur = getCurrentLesson();
+      const all = getAllLessons();
+      const candidates = all.filter(l => l.id !== cur.id && l.category !== cur.category && l.mode === cur.mode);
+      if (candidates.length > 0) {
+        const next = candidates[Math.floor(Math.random() * candidates.length)];
+        loadLesson(next.id, true);
+        showToast(`✨ 새로운 토픽(${next.category})으로 이동했습니다.`);
+        return;
+      }
+      const freshTopics = ['일상 속 심리학 법칙', '세계의 재미있는 문화 차이', '어른들을 위한 센스 있는 영어 유머', '신기한 음식과 과학 상식'];
+      const pick = freshTopics[Math.floor(Math.random() * freshTopics.length)];
+      showToast(`✨ 새로운 토픽 "${pick}" 생성 중...`);
+      await generateAILesson(pick);
+    }
+
+    function quickGenerate(topic) {
+      document.getElementById('aiTopicInput').value = topic;
+      generateAILesson(topic);
+    }
+
+    async function generateAILesson(customTopic = null) {
+      const inputEl = document.getElementById('aiTopicInput');
+      const topic = (customTopic || inputEl.value || '').trim();
+      if (!topic) {
+        showToast('원하는 주제를 입력해 주세요!');
+        return;
+      }
+
+      const btn = document.getElementById('aiGenerateBtn');
+      btn.disabled = true;
+      btn.textContent = '생성 중...';
+
+      const modeDesc = state.mode === 'dialogue'
+        ? 'natural two-person native English conversation grouped into 4 rich scenes (3-4 exchanges per block)'
+        : state.mode === 'novel'
+          ? 'engaging short story in easy, vivid native English divided into 5 chapters/paragraphs (3-5 flowing sentences each)'
+          : 'engaging 3 to 5 minute native English article using real everyday idioms and natural phrasing, divided into 4 cohesive paragraphs (3-5 sentences per paragraph)';
+      const prompt = `Create a ${modeDesc} about "${topic}" for a ${state.level} level Korean learner. Each item in sentences array MUST be a cohesive paragraph of 3 to 5 connected sentences with a short chapter/section label and natural Korean translation.`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          title: { type: 'STRING' },
+          subtitle: { type: 'STRING' },
+          category: { type: 'STRING' },
+          sentences: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                chapter: { type: 'STRING' },
+                speaker: { type: 'STRING' },
+                en: { type: 'STRING' },
+                ko: { type: 'STRING' }
+              },
+              required: ['en', 'ko']
+            }
+          }
+        },
+        required: ['title', 'subtitle', 'category', 'sentences']
+      };
+
+      const res = await callGeminiJSON(prompt, schema, 20000);
+      btn.disabled = false;
+      btn.textContent = '생성';
+
+      if (!res || !res.sentences?.length) {
+        showToast('AI 생성에 실패했습니다. 단독 실행 시 설정(⚙️)에서 API 키를 확인해 주세요.');
+        return;
+      }
+
+      const newLesson = {
+        id: 'ai-' + Date.now(),
+        mode: state.mode,
+        level: state.level,
+        category: res.category || 'AI 맞춤',
+        duration: state.mode === 'novel' ? '5분' : '4분',
+        youtubeId: '',
+        title: res.title,
+        subtitle: res.subtitle,
+        sentences: res.sentences
+      };
+
+      state.customLessons.unshift(newLesson);
+      if (state.customLessons.length > 20) state.customLessons.pop();
+      inputEl.value = '';
+      renderLibrary();
+      loadLesson(newLesson.id, true);
+      showToast('✨ 나만의 맞춤 학습 지문이 생성되었습니다!');
+    }
+
+    // =========================================================================
+    // 13. 관련 유튜브 영상 토글
+    // =========================================================================
+    function toggleVideoPanel() {
+      const box = document.getElementById('videoContainer');
+      const iframe = document.getElementById('youtubeIframe');
+      const extLink = document.getElementById('youtubeExternalLink');
+      const lesson = getCurrentLesson();
+
+      if (!box.classList.contains('hidden')) {
+        box.classList.add('hidden');
+        iframe.src = '';
+        return;
+      }
+
+      if (lesson.youtubeId) {
+        iframe.src = `https://www.youtube.com/embed/${lesson.youtubeId}?rel=0`;
+        extLink.href = `https://www.youtube.com/watch?v=${lesson.youtubeId}`;
+        document.getElementById('videoCaption').textContent = `연동 영상 · ${lesson.videoTitle || lesson.title}`;
+        box.classList.remove('hidden');
+      } else {
+        const q = encodeURIComponent(`${lesson.title} English audiobook OR listening`);
+        window.open(`https://www.youtube.com/results?search_query=${q}`, '_blank', 'noopener');
+        showToast('관련 유튜브 오디오북/영상 검색 결과를 새 탭에서 열었습니다.');
+      }
+    }
+
+    // =========================================================================
+    // 14. 추천 토픽 라이브러리 렌더링
+    // =========================================================================
+    function setLibraryFilter(f) {
+      libraryFilter = f;
+      renderLibrary();
+    }
+
+    function renderLibrary() {
+      ['all', 'passage', 'novel', 'dialogue'].forEach(f => {
+        const b = document.getElementById(`libFilter-${f}`);
+        if (!b) return;
+        b.className = libraryFilter === f
+          ? 'px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer bg-indigo-600 text-white'
+          : 'px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer text-slate-600 dark:text-slate-300';
+      });
+
+      const grid = document.getElementById('libraryGrid');
+      const items = getAllLessons().filter(l => libraryFilter === 'all' || l.mode === libraryFilter);
+
+      grid.innerHTML = items.map(l => {
+        const isCurrent = l.id === state.currentLessonId;
+        const savedPos = state.lessonProgress?.[l.id] || 0;
+        const totalBlocks = l.sentences?.length || 1;
+        const modeBadge = l.mode === 'novel'
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300">📚 명작 소설</span>'
+          : l.mode === 'dialogue'
+            ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300">💬 2인 대화</span>'
+            : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">📰 영상 지문</span>';
+        const bookmarkBadge = savedPos > 0
+          ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">🔖 ${savedPos + 1}/${totalBlocks} 단락 읽는 중</span>`
+          : `<span class="text-[10px] text-slate-400">⏱️ ${escapeHtml(l.duration || '4분')}</span>`;
+
+        return `
+          <div onclick="loadLesson('${escapeJs(l.id)}', true); switchTab('study');"
+            class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${isCurrent ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-800'} hover:border-indigo-400 shadow-sm cursor-pointer transition-all">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${modeBadge}
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(l.category)}</span>
+              </div>
+              <span class="text-[10px] font-bold text-slate-400 shrink-0">${levelLabel(l.level)}</span>
+            </div>
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">${escapeHtml(l.title)}</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">${escapeHtml(l.subtitle)}</p>
+            <div class="mt-2.5 flex items-center justify-between">
+              ${bookmarkBadge}
+              ${l.youtubeId ? '<span class="text-[10px] font-semibold text-rose-500">▶ 유튜브 연동</span>' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 15. 단어장 & 플래시카드
+    // =========================================================================
+    function renderVocab() {
+      document.getElementById('vocabCountBadge').textContent = state.vocab.length;
+      const list = document.getElementById('vocabList');
+
+      if (!state.vocab.length) {
+        list.innerHTML = `
+          <div class="p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <p class="text-sm font-bold text-slate-600 dark:text-slate-300">아직 저장된 단어가 없습니다.</p>
+            <p class="text-xs text-slate-400 mt-1">학습실에서 모르는 단어를 탭하거나 문장을 드래그해 저장해 보세요!</p>
+          </div>
+        `;
+        if (isFlashcardMode) toggleFlashcardMode();
+        return;
+      }
+
+      list.innerHTML = state.vocab.map((v, idx) => `
+        <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-start justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-extrabold text-base text-slate-900 dark:text-white">${escapeHtml(v.word)}</span>
+              ${v.phonetic ? `<span class="text-xs font-mono text-indigo-600 dark:text-indigo-400">${escapeHtml(v.phonetic)}</span>` : ''}
+              ${v.pos ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold">${escapeHtml(v.pos)}</span>` : ''}
+            </div>
+            <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 mt-1">${escapeHtml(v.meaning)}</p>
+            ${v.context ? `<p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(v.context)}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="speakText('${escapeJs(v.word)}', 'en-US', 0.9)" class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs cursor-pointer">🔊</button>
+            <button onclick="deleteVocab(${idx})" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-rose-500 text-xs cursor-pointer">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      if (isFlashcardMode) renderFlashcard();
+    }
+
+    function deleteVocab(idx) {
+      state.vocab.splice(idx, 1);
+      saveState();
+      renderVocab();
+      renderCurrentLesson();
+    }
+
+    function toggleFlashcardMode() {
+      if (!state.vocab.length && !isFlashcardMode) {
+        showToast('복습할 단어를 먼저 저장해 주세요!');
+        return;
+      }
+      isFlashcardMode = !isFlashcardMode;
+      document.getElementById('flashcardContainer').classList.toggle('hidden', !isFlashcardMode);
+      document.getElementById('vocabList').classList.toggle('hidden', isFlashcardMode);
+      document.getElementById('flashcardToggleBtn').textContent = isFlashcardMode ? '📋 목록으로 보기' : '🃏 플래시카드 복습';
+      if (isFlashcardMode) {
+        flashcardIdx = 0;
+        renderFlashcard();
+      }
+    }
+
+    function renderFlashcard() {
+      if (!state.vocab.length) return;
+      flashcardIdx = (flashcardIdx + state.vocab.length) % state.vocab.length;
+      const item = state.vocab[flashcardIdx];
+      document.getElementById('flashcardEl').classList.remove('flipped');
+      document.getElementById('fcWord').textContent = item.word;
+      document.getElementById('fcPhonetic').textContent = item.phonetic || '';
+      document.getElementById('fcPos').textContent = item.pos || '표현';
+      document.getElementById('fcMeaning').textContent = item.meaning;
+      document.getElementById('fcExample').textContent = item.example || item.context || '';
+      document.getElementById('fcCounter').textContent = `${flashcardIdx + 1} / ${state.vocab.length}`;
+    }
+
+    function flipFlashcard() {
+      document.getElementById('flashcardEl').classList.toggle('flipped');
+    }
+
+    function prevFlashcard() {
+      flashcardIdx--;
+      renderFlashcard();
+    }
+
+    function nextFlashcard() {
+      flashcardIdx++;
+      renderFlashcard();
+    }
+
+    function speakCurrentFlashcard() {
+      const item = state.vocab[flashcardIdx];
+      if (item) speakText(item.word, 'en-US', 0.9);
+    }
+
+    // =========================================================================
+    // 16. 총 학습시간 타이머 & 일/주/월 그래프
+    // =========================================================================
+    function startStudyTimer() {
+      if (studyTimerInterval) clearInterval(studyTimerInterval);
+      studyTimerInterval = setInterval(() => {
+        if (document.hidden) return;
+        if (state.activeTab === 'study' || state.activeTab === 'vocab') {
+          const today = getTodayKey();
+          state.studyLogs[today] = (state.studyLogs[today] || 0) + 1;
+          updateLiveTimerBadge();
+          // 10초마다 자동 저장
+          if (state.studyLogs[today] % 10 === 0) saveState();
+        }
+      }, 1000);
+      updateLiveTimerBadge();
+    }
+
+    function updateLiveTimerBadge() {
+      const todaySec = state.studyLogs[getTodayKey()] || 0;
+      const mins = Math.floor(todaySec / 60);
+      const secs = todaySec % 60;
+      const badge = document.getElementById('liveTimerBadge');
+      if (badge) {
+        badge.textContent = mins > 0 ? `⏱️ 오늘 ${mins}분 ${secs}초` : `⏱️ 오늘 ${secs}초`;
+      }
+    }
+
+    function formatMinutes(totalSec) {
+      const mins = Math.floor(totalSec / 60);
+      if (mins < 60) return `${mins}분`;
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return m > 0 ? `${h}시간 ${m}분` : `${h}시간`;
+    }
+
+    function changeDailyGoal(val) {
+      state.dailyGoalMin = parseInt(val, 10) || 15;
+      saveState();
+      renderStats();
+    }
+
+    function setChartPeriod(period) {
+      currentChartPeriod = period;
+      renderStats();
+    }
+
+    function renderStats() {
+      const logs = state.studyLogs || {};
+      const todayKey = getTodayKey();
+      const todaySec = logs[todayKey] || 0;
+      const totalSec = Object.values(logs).reduce((a, b) => a + b, 0);
+
+      // 연속 학습일 계산
+      let streak = 0;
+      const cursor = new Date();
+      for (let i = 0; i < 365; i++) {
+        const y = cursor.getFullYear();
+        const m = String(cursor.getMonth() + 1).padStart(2, '0');
+        const d = String(cursor.getDate()).padStart(2, '0');
+        const k = `${y}-${m}-${d}`;
+        if ((logs[k] || 0) > 0) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        } else if (i === 0) {
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+
+      // 최근 7일 평균
+      let last7Sec = 0;
+      const d7 = new Date();
+      for (let i = 0; i < 7; i++) {
+        const k = `${d7.getFullYear()}-${String(d7.getMonth() + 1).padStart(2, '0')}-${String(d7.getDate()).padStart(2, '0')}`;
+        last7Sec += (logs[k] || 0);
+        d7.setDate(d7.getDate() - 1);
+      }
+
+      const goalSec = state.dailyGoalMin * 60;
+      const pct = Math.min(100, Math.round((todaySec / goalSec) * 100));
+
+      document.getElementById('statTotalTime').textContent = formatMinutes(totalSec);
+      document.getElementById('statTodayTime').textContent = formatMinutes(todaySec);
+      document.getElementById('statGoalBar').style.width = `${pct}%`;
+      document.getElementById('statGoalPct').textContent = `목표(${state.dailyGoalMin}분)의 ${pct}%`;
+      document.getElementById('statStreak').textContent = `${streak}일 🔥`;
+      document.getElementById('statAvgTime').textContent = formatMinutes(Math.round(last7Sec / 7));
+
+      // 기간 버튼 스타일
+      ['day', 'week', 'month'].forEach(p => {
+        const b = document.getElementById(`chartBtn-${p}`);
+        if (!b) return;
+        b.className = currentChartPeriod === p
+          ? 'px-3 py-1 rounded-lg text-xs font-bold cursor-pointer bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+          : 'px-3 py-1 rounded-lg text-xs font-bold cursor-pointer text-slate-500 dark:text-slate-400';
+      });
+
+      const bars = buildChartData(currentChartPeriod, logs);
+      const titles = { day: '최근 7일 학습 추이 (분)', week: '최근 6주 주간 학습 추이 (분)', month: '최근 6개월 월간 학습 추이 (분)' };
+      document.getElementById('chartTitle').textContent = titles[currentChartPeriod];
+
+      const maxVal = Math.max(10, ...bars.map(b => b.minutes));
+      const container = document.getElementById('studyChartContainer');
+      container.innerHTML = bars.map(b => {
+        const hPct = Math.max(4, Math.round((b.minutes / maxVal) * 100));
+        return `
+          <div class="flex-1 flex flex-col items-center h-full justify-end gap-1.5 min-w-0">
+            <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">${b.minutes}분</span>
+            <div class="w-full max-w-[40px] h-36 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-end overflow-hidden p-0.5">
+              <div class="w-full rounded-lg transition-all duration-300 ${b.isCurrent ? 'bg-gradient-to-t from-indigo-600 to-violet-500' : 'bg-indigo-400/75 dark:bg-indigo-500/70'}" style="height: ${hPct}%"></div>
+            </div>
+            <span class="text-[10px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">${b.label}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buildChartData(period, logs) {
+      const result = [];
+      const now = new Date();
+      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+
+      if (period === 'day') {
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(now);
+          d.setDate(now.getDate() - i);
+          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          result.push({
+            label: i === 0 ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${dayNames[d.getDay()]})`,
+            minutes: Math.round((logs[k] || 0) / 60),
+            isCurrent: i === 0
+          });
+        }
+      } else if (period === 'week') {
+        for (let w = 5; w >= 0; w--) {
+          let sumSec = 0;
+          for (let d = 0; d < 7; d++) {
+            const dt = new Date(now);
+            dt.setDate(now.getDate() - (w * 7 + d));
+            const k = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            sumSec += (logs[k] || 0);
+          }
+          result.push({
+            label: w === 0 ? '이번 주' : `${w}주 전`,
+            minutes: Math.round(sumSec / 60),
+            isCurrent: w === 0
+          });
+        }
+      } else {
+        for (let m = 5; m >= 0; m--) {
+          const dt = new Date(now.getFullYear(), now.getMonth() - m, 1);
+          const prefix = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+          let sumSec = 0;
+          Object.entries(logs).forEach(([k, sec]) => {
+            if (k.startsWith(prefix)) sumSec += sec;
+          });
+          result.push({
+            label: `${dt.getMonth() + 1}월`,
+            minutes: Math.round(sumSec / 60),
+            isCurrent: m === 0
+          });
+        }
+      }
+      return result;
+    }
+
+    // =========================================================================
+    // 17. 설정 모달, 단독 HTML 다운로드, 커스텀 확인 모달 & 유틸
+    // =========================================================================
+    function openSettingsModal() {
+      const m = document.getElementById('settingsModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const m = document.getElementById('settingsModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function saveApiKey() {
+      state.apiKey = document.getElementById('apiKeyInput').value.trim();
+      saveState();
+      showToast('🔑 API 키가 저장되었습니다!');
+    }
+
+    function downloadStandaloneHTML() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('⬇️ index.html 파일이 다운로드되었습니다!');
+    }
+
+    async function installPWA() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('pwaInstallBtn').classList.add('hidden');
+    }
+
+    function confirmResetData() {
+      document.getElementById('confirmModalText').textContent = '단어장, 학습시간, 진행 기록을 모두 초기화할까요?';
+      const okBtn = document.getElementById('confirmModalOkBtn');
+      okBtn.onclick = () => {
+        localStorage.removeItem(STORAGE_KEY);
+        closeConfirmModal();
+        closeSettingsModal();
+        location.reload();
+      };
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const m = document.getElementById('confirmModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function escapeJs(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ');
+    }
+  </script>
+</body>
+</html>
